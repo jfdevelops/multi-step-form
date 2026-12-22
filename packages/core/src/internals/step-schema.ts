@@ -125,8 +125,8 @@ export namespace MultiStepFormStepSchemaInternal {
     getValue: () => value;
     /**
      * A function used for setting the `value`. It is called after the
-     * `value` is updated successfully.
-     * @param value The updated and enriched multi step form values.
+     * `value` is updated successfully, and is responsible for enriching it.
+     * @param value The updated multi step form values.
      * @returns
      */
     setValue: (value: value) => void;
@@ -272,7 +272,7 @@ export class MultiStepFormStepSchemaInternal<
   }
 
   private handlePostUpdate(value: value) {
-    this.#setValue(this.enrichValues(value));
+    this.#setValue(value);
   }
 
   private buildCtxData<

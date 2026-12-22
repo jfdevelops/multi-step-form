@@ -2,7 +2,6 @@ import {
   buildValuePath,
   createConditions,
   createCtx,
-  instantiateSteps as instantiateStepsCore,
   type Expand,
   getDefaultValues,
   type getDeepFields,
@@ -143,14 +142,14 @@ export namespace MultiStepFormStepSchema {
   };
 }
 
-// The base class's own constructor calls `this.sync()` before a subclass's `#private`
-// instance fields exist yet — an overridden `sync()` touching one at that point throws
+// The base class's own constructor calls `this.enrichStepValues()` before a subclass's `#private`
+// instance fields exist yet — an override touching one at that point throws
 // ("Receiver must be an instance of class ..."), since the private-field brand for this
 // class isn't installed on `this` until its own field initializers run, which only
 // happens *after* `super()` returns. A module-level WeakMap sidesteps that entirely:
 // keying by `this` needs no brand on the instance, so it's safe to read however early
-// `sync()` fires, and simply returns `undefined` before the constructor has built
-// anything to re-attach yet.
+// `enrichStepValues()` runs, and simply returns `undefined` before the constructor has built
+// anything to attach yet.
 const stepComponentFactoriesByInstance = new WeakMap<
   MultiStepFormStepSchema<StepSchema.Config, never>,
   Map<
@@ -174,7 +173,7 @@ export class MultiStepFormStepSchema<
   implements HelperFunctions<def, value>
 {
   // @ts-expect-error `value` is not assignable to the constraint of `value` but it works because of the `instantiateSteps` type
-  value: value;
+  declare value: value;
   // @ts-expect-error `value` is not assignable to the constraint of `value` but it works because of the `instantiateSteps` type
   readonly #internal: MultiStepFormStepSchemaInternal<def, value>;
   readonly #form?: MultiStepFormSchemaConfig.FormConfig<def, value>;
@@ -185,11 +184,6 @@ export class MultiStepFormStepSchema<
 
     super(rest as never);
 
-    this.value = instantiateStepsCore({
-      steps: this.resolvedDefinitions,
-      nameTransformCasing: this.defaultNameTransformationCasing,
-    } as never);
-
     // @ts-expect-error `value` is not assignable to the constraint of `value` but it works because of the `instantiateSteps` type
     this.#internal = new MultiStepFormStepSchemaInternal<def, value>({
       originalValue: this.resolvedDefinitions,
@@ -198,8 +192,6 @@ export class MultiStepFormStepSchema<
       setValue: (next) => this.handlePostUpdate(next as never),
     });
     this.#form = form;
-
-    this.sync();
 
     const createFormConfig = MultiStepFormSchemaConfig.instantiateFormConfig(
       () => this.value as never,
@@ -248,7 +240,7 @@ export class MultiStepFormStepSchema<
       this as never,
       stepComponentFactories as never,
     );
-    this.applyStepComponentFactories();
+    this.value = this.enrichStepValues(this.value as never);
 
     // A function object preserves the callable factory while grouping the field-specific
     // variant under the API it specializes.
@@ -297,56 +289,32 @@ export class MultiStepFormStepSchema<
   }
 
   /**
-   * Re-attaches each step's cached `createComponent` (built once in the constructor)
-   * onto {@linkcode value}.
+   * Attaches each step's cached `createComponent` and `createHook` (built once in the
+   * constructor) alongside the core step functions, so every new {@linkcode value} has them.
    *
-   * The base class's `sync()` rebuilds `value` from only its own core-level enrichment
-   * (`update`/`reset`/`createHelperFn`/…), which has no notion of `createComponent` —
-   * so without this, every `value` reassignment (every field update routes through
-   * `sync()` via `handlePostUpdate`) would silently drop it, and any component that
-   * looks it up lazily (e.g. a `forField` component resolving which instance to bind
-   * to at render time) would crash on the next reassignment after it was built.
-   *
-   * A TypeScript `private` (not a `#private` field) deliberately — the base class's own
-   * constructor invokes `this.sync()`, which dispatches to our override, *before*
-   * `super()` returns and this class's `#private` elements are installed on `this`; a
-   * real `#private` method call at that point throws ("Receiver must be an instance of
-   * class ..."), brand check and all, before its body ever runs. An ordinary method
-   * carries no such brand, so it's safe to call that early as long as its body doesn't
-   * touch `#private` state until *after* the early-return below, which the WeakMap read
-   * (itself brand-free) guarantees.
+   * The base constructor calls this before `super()` returns, when this class's `#private`
+   * elements don't exist yet and reading one would throw. The WeakMap read needs no brand on
+   * `this`, so it is safe that early and falls back to the core enrichment.
    */
-  private applyStepComponentFactories() {
+  protected override enrichStepValues(values: never): never {
     const factories = stepComponentFactoriesByInstance.get(this as never);
 
     if (!factories) {
-      // Not built yet — this runs once before the constructor's own initial `sync()`,
-      // before there's anything to re-attach.
-      return;
+      return super.enrichStepValues(values) as never;
     }
 
-    this.value = this.#internal.enrichValues(this.value, (step) => {
-      const targetStep = `step${step}` as StepNumbers<value>;
+    return this.#internal.enrichValues(values as value, (step) => {
+      const targetStep = `step${step}`;
       const factory = factories.get(targetStep);
 
       InvalidInternalStateError.invariant(factory !== undefined, {
         reason: `No cached "createComponent" factory was found for ${targetStep}`,
-        operation: 'sync',
+        operation: 'enrichStepValues',
         value: targetStep,
       });
 
       return factory;
-    });
-  }
-
-  /**
-   * Syncs `value` from storage, then re-attaches the per-step `createComponent`
-   * factories the base class's own sync has no knowledge of. See
-   * {@linkcode MultiStepFormStepSchema.applyStepComponentFactories}.
-   */
-  override sync() {
-    super.sync();
-    this.applyStepComponentFactories();
+    }) as never;
   }
 
   private createResolvedCtx<

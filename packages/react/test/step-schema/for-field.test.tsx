@@ -398,12 +398,9 @@ describe('createComponent.forField', () => {
     it('keeps working after a persisted instance field update has already run', async () => {
       // Regression test: `value[step].createComponent` is rebuilt once in the
       // constructor and previously never survived a later `value` reassignment.
-      // `update()` -> `handlePostUpdate()` writes to storage and then calls `sync()`,
-      // which — whenever storage actually returns data — replaces `value` using only
-      // the base class's own enrichment, silently dropping `createComponent` (and its
-      // `forField`). Real, persisted storage is essential to reproduce this: an
-      // in-memory-only instance never has `sync()`'s storage branch fire, so it never
-      // showed the bug. A `forField` component whose bound instance had already
+      // `update()` used to read its own write back from storage and replace `value` using
+      // only the base class's own enrichment, silently dropping `createComponent` (and its
+      // `forField`). Persisted storage was essential to reproduce this, so it stays here. A `forField` component whose bound instance had already
       // received at least one persisted update — the common case, since resolved
       // overrides apply via this same update path shortly after mount — would then
       // throw resolving `.forField` on `undefined` the next time a new field type for
