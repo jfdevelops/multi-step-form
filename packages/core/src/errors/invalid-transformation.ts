@@ -1,20 +1,18 @@
-import { type } from 'arktype';
+import { errorContext } from './error-context.js';
 import { createMultiStepFormError } from './multi-step-form-error.js';
 
-const context = type({
-  scope: "'transformation'",
-  reason: 'string',
-  'value?': 'unknown',
-  'transformation?': 'unknown',
-  'validValues?': 'unknown[]',
-});
-
-export type InvalidTransformationContext = typeof context.infer;
+export interface InvalidTransformationContext {
+  scope: 'transformation';
+  reason: string;
+  value?: unknown;
+  transformation?: unknown;
+  validValues?: unknown[];
+}
 
 /** Thrown when a name transformation is invalid. */
 export class InvalidTransformationError extends createMultiStepFormError({
   code: 'invalidTransformation',
   scope: 'transformation',
 })
-  .defineContext(context)
+  .defineContext(errorContext<InvalidTransformationContext>())
   .implement(({ context, scope }) => `[${scope}]: ${context.reason}`) {}

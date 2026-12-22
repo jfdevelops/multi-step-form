@@ -1,20 +1,18 @@
-import { type } from 'arktype';
+import { errorContext } from './error-context.js';
 import { createMultiStepFormError } from './multi-step-form-error.js';
 
-const context = type({
-  scope: "'helper'",
-  reason: 'string',
-  'helper?': 'string',
-  'value?': 'unknown',
-  'expected?': 'unknown',
-});
-
-export type InvalidHelperInputContext = typeof context.infer;
+export interface InvalidHelperInputContext {
+  scope: 'helper';
+  reason: string;
+  helper?: string;
+  value?: unknown;
+  expected?: unknown;
+}
 
 /** Thrown when a helper function receives invalid input. */
 export class InvalidHelperInputError extends createMultiStepFormError({
   code: 'invalidHelperInput',
   scope: 'helper',
 })
-  .defineContext(context)
+  .defineContext(errorContext<InvalidHelperInputContext>())
   .implement(({ context, scope }) => `[${scope}]: ${context.reason}`) {}

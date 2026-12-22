@@ -1,5 +1,5 @@
 import { createError } from '@jfdevelops/create-error';
-import { type } from 'arktype';
+import { errorContext } from './error-context.js';
 
 function makeJsonSafe(value: unknown): unknown {
   if (value === undefined) {
@@ -24,7 +24,8 @@ function makeJsonSafe(value: unknown): unknown {
 
 /**
  * Creates a multi-step-form error class. The definition's `scope` is added to the context, so
- * constructors take the context without it.
+ * constructors take the context without it. `defineContext` accepts any synchronous Standard
+ * Schema, e.g. an ArkType, Zod or Valibot one.
  *
  * ```ts
  * class InvalidFieldError extends createMultiStepFormError({ code: 'invalidField', scope: 'field' })
@@ -35,7 +36,7 @@ function makeJsonSafe(value: unknown): unknown {
  * ```
  */
 export const createMultiStepFormError = createError({
-  definition: type({ code: 'string', scope: 'string' }),
+  definition: errorContext<{ code: string; scope: string }>(),
   data: {
     property: 'context',
     resolve: ({ definition, input }) =>

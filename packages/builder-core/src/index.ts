@@ -97,7 +97,7 @@ export {
 export {
   IMPORT_BINDING_KINDS,
   type ImportBindingKind,
-} from './validators/import-bindings/schema.js';
+} from './validators/import-bindings/kinds.js';
 export {
   createSchemaBuilder,
   type ActionHandlers,

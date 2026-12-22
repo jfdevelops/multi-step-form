@@ -1,20 +1,18 @@
-import { type } from 'arktype';
+import { errorContext } from './error-context.js';
 import { createMultiStepFormError } from './multi-step-form-error.js';
 
-const context = type({
-  scope: "'invalidKey'",
-  invalidKeys: 'unknown[]',
-  validKeys: 'unknown[]',
-});
-
-export type InvalidKeyContext = typeof context.infer;
+export interface InvalidKeyContext {
+  scope: 'invalidKey';
+  invalidKeys: unknown[];
+  validKeys: unknown[];
+}
 
 /** Thrown when an object has keys its step or field does not declare. */
 export class InvalidKeyError extends createMultiStepFormError({
   code: 'invalidKey',
   scope: 'invalidKey',
 })
-  .defineContext(context)
+  .defineContext(errorContext<InvalidKeyContext>())
   .implement(({ context, scope }) => {
     const formatter = new Intl.ListFormat('en', {
       style: 'long',

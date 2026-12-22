@@ -1,16 +1,14 @@
 import { createMultiStepFormError } from '@jfdevelops/multi-step-form-core';
-import { type } from 'arktype';
+import { errorContext } from '@jfdevelops/multi-step-form-core/_internals';
 
-const context = type({
-  scope: "'builder'",
-  reason: 'string',
+export interface FormBuilderErrorContext {
+  scope: 'builder';
+  reason: string;
   /** The builder command or helper that failed, e.g. `fields.add`. */
-  operation: 'string',
+  operation: string;
   /** The id, key or type the operation was given. */
-  'target?': 'unknown',
-});
-
-export type FormBuilderErrorContext = typeof context.infer;
+  target?: unknown;
+}
 
 /**
  * Thrown when a builder command, registry lookup or compilation receives input it cannot act on
@@ -20,7 +18,7 @@ export class FormBuilderError extends createMultiStepFormError({
   code: 'formBuilder',
   scope: 'builder',
 })
-  .defineContext(context)
+  .defineContext(errorContext<FormBuilderErrorContext>())
   .implement(
     ({ context, scope }) => `[${scope}:${context.operation}]: ${context.reason}`,
   ) {}

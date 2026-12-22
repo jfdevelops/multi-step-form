@@ -325,9 +325,6 @@ importers:
       '@standard-schema/spec':
         specifier: ^1.1.0
         version: 1.1.0
-      arktype:
-        specifier: ^2.2.9
-        version: 2.2.9
     devDependencies:
       typescript:
         specifier: ^5.9.2
@@ -494,10 +491,10 @@ importers:
       '@standard-schema/spec':
         specifier: ^1.1.0
         version: 1.1.0
+    devDependencies:
       arktype:
         specifier: ^2.1.22
         version: 2.1.23
-    devDependencies:
       typescript:
         specifier: ^5.8.3
         version: 5.8.3
@@ -555,7 +552,7 @@ importers:
         version: 7.1.11(@types/node@24.9.1)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.20.6)(yaml@2.9.1)
       vite-plugin-dts:
         specifier: ^4.5.4
-        version: 4.5.4(@types/node@24.9.1)(rollup@4.62.4)(typescript@5.9.3)(vite@7.1.11(@types/node@24.9.1)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.20.6)(yaml@2.9.1))
+        version: 4.5.4(@types/node@24.9.1)(rollup@4.62.4)(typescript@6.0.3)(vite@7.1.11(@types/node@24.9.1)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.20.6)(yaml@2.9.1))
       vitest:
         specifier: ^4.0.8
         version: 4.0.8(@types/node@24.9.1)(@vitest/browser-playwright@4.0.8)(jiti@2.7.0)(jsdom@27.0.1(postcss@8.5.26))(lightningcss@1.33.0)(tsx@4.20.6)(yaml@2.9.1)
@@ -7922,7 +7919,7 @@ snapshots:
     optionalDependencies:
       typescript: 5.8.3
 
-  '@vue/language-core@2.2.0(typescript@5.9.3)':
+  '@vue/language-core@2.2.0(typescript@6.0.3)':
     dependencies:
       '@volar/language-core': 2.4.23
       '@vue/compiler-dom': 3.5.22
@@ -7933,7 +7930,7 @@ snapshots:
       muggle-string: 0.4.1
       path-browserify: 1.0.1
     optionalDependencies:
-      typescript: 5.9.3
+      typescript: 6.0.3
 
   '@vue/shared@3.5.22': {}
 
@@ -9440,18 +9437,18 @@ snapshots:
       - rollup
       - supports-color
 
-  vite-plugin-dts@4.5.4(@types/node@24.9.1)(rollup@4.62.4)(typescript@5.9.3)(vite@7.1.11(@types/node@24.9.1)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.20.6)(yaml@2.9.1)):
+  vite-plugin-dts@4.5.4(@types/node@24.9.1)(rollup@4.62.4)(typescript@6.0.3)(vite@7.1.11(@types/node@24.9.1)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.20.6)(yaml@2.9.1)):
     dependencies:
       '@microsoft/api-extractor': 7.53.2(@types/node@24.9.1)
       '@rollup/pluginutils': 5.3.0(rollup@4.62.4)
       '@volar/typescript': 2.4.23
-      '@vue/language-core': 2.2.0(typescript@5.9.3)
+      '@vue/language-core': 2.2.0(typescript@6.0.3)
       compare-versions: 6.1.1
       debug: 4.4.3
       kolorist: 1.8.0
       local-pkg: 1.1.2
       magic-string: 0.30.19
-      typescript: 5.9.3
+      typescript: 6.0.3
     optionalDependencies:
       vite: 7.1.11(@types/node@24.9.1)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.20.6)(yaml@2.9.1)
     transitivePeerDependencies:

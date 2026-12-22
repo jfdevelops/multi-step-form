@@ -1,20 +1,18 @@
-import { type } from 'arktype';
+import { errorContext } from './error-context.js';
 import { createMultiStepFormError } from './multi-step-form-error.js';
 
-const context = type({
-  scope: "'component'",
-  reason: 'string',
-  'component?': 'string',
-  'argument?': 'string',
-  'value?': 'unknown',
-});
-
-export type InvalidComponentContext = typeof context.infer;
+export interface InvalidComponentContext {
+  scope: 'component';
+  reason: string;
+  component?: string;
+  argument?: string;
+  value?: unknown;
+}
 
 /** Thrown when a component helper receives an invalid argument. */
 export class InvalidComponentError extends createMultiStepFormError({
   code: 'invalidComponent',
   scope: 'component',
 })
-  .defineContext(context)
+  .defineContext(errorContext<InvalidComponentContext>())
   .implement(({ context, scope }) => `[${scope}]: ${context.reason}`) {}

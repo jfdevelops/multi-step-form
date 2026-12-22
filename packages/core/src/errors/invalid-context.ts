@@ -1,20 +1,18 @@
-import { type } from 'arktype';
+import { errorContext } from './error-context.js';
 import { createMultiStepFormError } from './multi-step-form-error.js';
 
-const context = type({
-  scope: "'context'",
-  reason: 'string',
-  'stepData?': 'unknown',
-  'value?': 'unknown',
-  'expected?': 'unknown',
-});
-
-export type InvalidContextContext = typeof context.infer;
+export interface InvalidContextContext {
+  scope: 'context';
+  reason: string;
+  stepData?: unknown;
+  value?: unknown;
+  expected?: unknown;
+}
 
 /** Thrown when step data is missing or has an unexpected shape. */
 export class InvalidContextError extends createMultiStepFormError({
   code: 'invalidContext',
   scope: 'context',
 })
-  .defineContext(context)
+  .defineContext(errorContext<InvalidContextContext>())
   .implement(({ context, scope }) => `[${scope}]: ${context.reason}`) {}

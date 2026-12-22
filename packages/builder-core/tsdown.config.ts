@@ -10,7 +10,7 @@ export default defineConfig({
   sourcemap: true,
   minify: false,
   dts: true,
-  external: ['@jfdevelops/multi-step-form-core', '@standard-schema/spec'],
+  external: [/^@jfdevelops\/multi-step-form-core(\/|$)/, '@standard-schema/spec'],
   fixedExtension: true,
   exports: true,
   platform: 'neutral',

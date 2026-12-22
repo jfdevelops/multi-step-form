@@ -1,5 +1,5 @@
 import { InvalidImportBindingError } from './error.js';
-import { IMPORT_BINDING_KINDS, type ImportBindingKind } from './schema.js';
+import { IMPORT_BINDING_KINDS, type ImportBindingKind } from './kinds.js';
 
 export interface ImportReference {
   name: string;
