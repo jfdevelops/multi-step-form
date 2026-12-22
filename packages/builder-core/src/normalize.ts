@@ -1,6 +1,6 @@
 /**
  * Treats a schema as the set of values it allows: rules another rule already covers are dropped,
- * and rules no value can satisfy together are reported.
+ * and limits no value can satisfy together are reported.
  */
 import type { SchemaCheck, SchemaNode } from './schema.js';
 import { defaultCheckMessage } from './validators/checks.js';
@@ -179,8 +179,8 @@ function describeBounds(node: SchemaNode, lower: Bound, upper: Bound) {
 }
 
 /**
- * The reason no value can pass a node's checks, or `undefined` when one can. Only looks at the
- * node itself, not its children.
+ * The reason no value can pass a node's limits on length or value, or `undefined` when they don't
+ * conflict. Doesn't compare other checks, such as patterns, or look at the node's children.
  */
 export function findContradiction(node: SchemaNode): string | undefined {
   const checks = node.checks ?? [];
@@ -208,7 +208,12 @@ export function findContradiction(node: SchemaNode): string | undefined {
   const least = isInteger ? Math.ceil(lower.value) : lower.value;
   const greatest = isInteger ? Math.floor(upper.value) : upper.value;
 
-  return least > greatest
-    ? `No value can pass both ${describeBounds(node, lower, upper)}`
-    : undefined;
+  if (least <= greatest) {
+    return undefined;
+  }
+
+  // Fractions fit between these bounds, so the whole-number rule is part of the conflict.
+  const subject = lower.value <= upper.value ? 'whole number' : 'value';
+
+  return `No ${subject} can pass both ${describeBounds(node, lower, upper)}`;
 }

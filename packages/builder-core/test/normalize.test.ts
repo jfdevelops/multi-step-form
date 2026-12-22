@@ -147,9 +147,23 @@ describe('findContradiction', () => {
     ['text lengths', { kind: 'string', checks: [{ check: 'minLength', value: 9 }, { check: 'maxLength', value: 3 }] }],
     ['different exact lengths', { kind: 'string', checks: [{ check: 'length', value: 2 }, { check: 'length', value: 3 }] }],
     ['dates', { kind: 'date', checks: [{ check: 'min', value: '2026-02-01' }, { check: 'max', value: '2026-01-01' }] }],
-    ['a range holding no whole number', { kind: 'number', checks: [{ check: 'integer' }, { check: 'min', value: 1.2 }, { check: 'max', value: 1.8 }] }],
   ])('finds one between %s', (_name, schema) => {
     expect(findContradiction(schema)).toMatch(/^No value can pass both /);
+  });
+
+  it('names the whole-number rule when only it rules every value out', () => {
+    expect(
+      findContradiction({
+        kind: 'number',
+        checks: [
+          { check: 'integer' },
+          { check: 'min', value: 1.2 },
+          { check: 'max', value: 1.8 },
+        ],
+      }),
+    ).toBe(
+      'No whole number can pass both "Must be at least 1.2" and "Must be at most 1.8"',
+    );
   });
 
   it('allows bounds that meet', () => {
