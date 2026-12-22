@@ -49,9 +49,19 @@ automatically persists defaults, decide whether to remove the saved key after
 that reset when your desired outcome is “no draft exists.”
 
 Conversely, `form.storage.add(valueOrUpdater)` writes a saved document; it is not
-a replacement for updating answers through the runtime. `stepSchema.sync()`
-reconciles runtime data with storage and restored metadata. Do not use manual
-storage writes as a second ongoing answer-update channel.
+a replacement for updating answers through the runtime. The runtime reads storage
+when it creates an instance and when you call `stepSchema.sync()`, which
+reconciles runtime data with storage and restored metadata. An answer update only
+writes to storage, so it does not pick up a manual write and can overwrite it.
+Do not use manual storage writes as a second ongoing answer-update channel.
+
+`sync()` does not notify subscribers. Read the refreshed value from
+`stepSchema.value`, or refresh your view, after calling it.
+
+Live answers keep a value that loses information as JSON, such as a `File` or a
+`Date` nested in an object, until the instance is recreated or `sync()` reads the
+draft back. Persisted answers must still be serializable: a circular object makes
+the storage write throw.
 
 ## Construct storage for an adapter
 

@@ -50,6 +50,45 @@ const attendeeSchema: SchemaNode = {
 At a field's root, requiredness follows the field's `isRequired` setting rather
 than treating root `optional` as the form's required toggle.
 
+## Tell union options apart
+
+Give every object in a union a required property with a fixed value, so a value
+says which option it is:
+
+```ts
+import type { SchemaNode } from '@jfdevelops/multi-step-form-builder-core';
+
+const deliverySchema: SchemaNode = {
+  kind: 'union',
+  options: [
+    {
+      kind: 'object',
+      properties: [
+        { key: 'method', schema: { kind: 'literal', value: 'courier' } },
+        { key: 'address', schema: { kind: 'string', checks: [{ check: 'minLength', value: 1 }] } },
+      ],
+    },
+    {
+      kind: 'object',
+      properties: [
+        { key: 'method', schema: { kind: 'literal', value: 'pickup' } },
+        { key: 'locationId', schema: { kind: 'string' } },
+      ],
+    },
+  ],
+};
+```
+
+The built-in, Zod, and Valibot validators then check a value against the option
+its `method` names. An empty courier address is reported on `address` instead of
+as a value that matches no option, and an unknown method is reported on `method`.
+
+This applies to two or more options when each is an object that is neither
+optional nor nullable, and each has the same `literal` or `enum` property. That
+property must also be neither optional nor nullable, and no two options can share
+one of its values. Other unions, and the other adapters, use the library's ordinary
+union validation.
+
 ## Apply a schema edit
 
 ```ts

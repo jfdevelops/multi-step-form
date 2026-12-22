@@ -39,6 +39,7 @@ author toward the relevant inspector control.
 | `unknown-validator` | Register the selected adapter for preview and generation too |
 | `duplicate-field-key` | Use unique answer keys within each step |
 | `default-value-mismatch` | Fit the default to the field schema |
+| `unsatisfiable-schema` | Change one of the two checks the message quotes, or the `integer` check if it says “whole number” |
 | `dangling-field-reference` | Repair a check referring to a renamed or removed field |
 | Inspector shows multiple values | Handle `mixed` state instead of treating it as an empty value |
 | Edits disappear on render | Create the builder once and use commands to change it |
