@@ -23,6 +23,11 @@ import {
   type StepNumbers,
 } from '@/steps/steps';
 import { functionalUpdate, omit } from '@/steps/utils';
+import {
+  getFieldValues,
+  resolveStepCompleteness,
+  type StepCompletenessDefinition,
+} from '@/steps/completeness';
 import { createStepUpdate } from '@/update';
 import { createStepReset } from '@/reset';
 import type { BaseStorageConfig, DefaultStorageKey } from '@/storage';
@@ -37,7 +42,6 @@ import {
 } from '@/utils/helpers';
 import { path } from '@/utils/path';
 import {
-  allowsStandardValidation,
   runStandardValidation,
   validateStandardSchema,
   type StandardSchemaValidator,
@@ -108,8 +112,7 @@ function verifyUpdate<def, paths extends DeepKeys<def>>(options: {
 export namespace MultiStepFormStepSchemaInternal {
   export interface Options<
     def extends StepSchema.Config,
-    value extends instantiateSteps<def> = instantiateSteps<def>,
-    additionalEnrichedProps extends Record<string, unknown> = {}
+    value extends instantiateSteps<def> = instantiateSteps<def>
   > {
     originalValue: def['steps'];
     /**
@@ -118,7 +121,6 @@ export namespace MultiStepFormStepSchemaInternal {
      * same default casing the schema was constructed with.
      */
     defaultNameTransformationCasing?: def['nameTransformCasing'];
-    additionalEnrichedProps?: (step: number) => additionalEnrichedProps;
     /**
      * The resolved multi step form values.
      */
@@ -162,14 +164,21 @@ export namespace StepSchema {
 
 export class MultiStepFormStepSchemaInternal<
   const def extends StepSchema.Config,
-  value extends instantiateSteps<def> = instantiateSteps<def>,
-  additionalEnrichedProps extends Record<string, unknown> = {}
+  value extends instantiateSteps<def> = instantiateSteps<def>
 > {
   readonly #originalValue: def['steps'];
   readonly #defaultNameTransformationCasing?: def['nameTransformCasing'];
-  readonly #additionalEnrichedProps?: (step: number) => additionalEnrichedProps;
   readonly #getValue: () => value;
   readonly #setValue: (value: value) => void;
+  /** Steps `enrichValues` produced, with the definition they were enriched for. */
+  readonly #enrichedSteps = new WeakMap<
+    object,
+    StepCompletenessDefinition | undefined
+  >();
+  readonly #stepFunctions = new Map<
+    StepNumbers<value>,
+    { definition: StepCompletenessDefinition | undefined; functions: object }
+  >();
 
   private get value() {
     return this.#getValue();
@@ -186,36 +195,23 @@ export class MultiStepFormStepSchemaInternal<
       return {};
     }
 
-    return Object.fromEntries(
-      Object.entries(stepValue.fields).map(([fieldName, field]) => [
-        fieldName,
-        typeof field === 'object' && field !== null && 'defaultValue' in field
-          ? field.defaultValue
-          : undefined,
-      ]),
-    );
+    return getFieldValues(stepValue.fields);
   }
 
   constructor(
-    options: MultiStepFormStepSchemaInternal.Options<
-      def,
-      value,
-      additionalEnrichedProps
-    >
+    options: MultiStepFormStepSchemaInternal.Options<def, value>
   ) {
     const {
       getValue,
       setValue,
       originalValue,
       defaultNameTransformationCasing,
-      additionalEnrichedProps,
     } = options;
 
     this.#originalValue = originalValue;
     this.#defaultNameTransformationCasing = defaultNameTransformationCasing;
     this.#getValue = getValue;
     this.#setValue = setValue;
-    this.#additionalEnrichedProps = additionalEnrichedProps;
   }
 
   resolveStateValues(
@@ -250,6 +246,12 @@ export class MultiStepFormStepSchemaInternal<
       const previousStep = previousValues?.[
         stepKey as StepNumbers<value>
       ] as unknown;
+
+      // State derives from its own step's fields, so an unchanged step's state is current.
+      if (nextStep === previousStep) {
+        continue;
+      }
+
       const resolvedStep = nextStep as Record<string, unknown>;
 
       resolvedValues[stepKey] = {
@@ -660,13 +662,13 @@ export class MultiStepFormStepSchemaInternal<
       prefix: (value) => `${value}:reset${targetStep}`,
     });
     const originalValues = instantiateSteps({
-      steps: this.#originalValue,
+      steps: {
+        [targetStep]: (this.#originalValue as Record<string, unknown>)[
+          targetStep as string
+        ],
+      },
       nameTransformCasing: this.#defaultNameTransformationCasing,
-    } as never);
-    const enrichedOriginalValues = this.enrichValues(
-      originalValues,
-      this.#additionalEnrichedProps
-    ) as value;
+    } as never) as value;
 
     if (fields === 'all') {
       logger.info(`Resetting all fields for ${targetStep}`);
@@ -674,7 +676,7 @@ export class MultiStepFormStepSchemaInternal<
       // here would silently discard progress made elsewhere in the form.
       this.handlePostUpdate({
         ...this.value,
-        [targetStep]: enrichedOriginalValues[targetStep],
+        [targetStep]: originalValues[targetStep],
       });
       logger.info(`Reset all fields for ${targetStep}`);
 
@@ -686,7 +688,7 @@ export class MultiStepFormStepSchemaInternal<
       logger,
       targetStep,
       updatedValues,
-      values: enrichedOriginalValues,
+      values: originalValues,
     });
 
     if (HelperFnChosenSteps.isTuple<DeepKeys<currentStep>>(fields)) {
@@ -848,39 +850,32 @@ export class MultiStepFormStepSchemaInternal<
 
   private resolveStepIsComplete<targetStep extends StepNumbers<value>>(
     targetStep: targetStep,
-    stepValue: unknown
+    stepValue: { fields: object }
   ) {
-    const original = (this.#originalValue as Record<string, unknown>)[
-      targetStep as string
-    ] as
-      | {
-          isComplete?: (data: Record<string, unknown>) => boolean;
-          validateFields?: StandardSchemaValidator;
-        }
-      | undefined;
-    if (typeof original === 'function') {
+    const definition = this.getStepDefinition(targetStep);
+
+    // A lazy step has no completeness rules until its definition loads.
+    if (typeof definition === 'function') {
       return false;
     }
 
-    const currentStep = stepValue as {
-      fields: Record<string, { defaultValue: unknown }>;
-    };
-    const data = Object.fromEntries(
-      Object.entries(currentStep.fields).map(([name, field]) => [
-        name,
-        field.defaultValue,
-      ])
-    );
-
-    if (original && typeof original.isComplete === 'function') {
-      return Boolean(original.isComplete(data));
+    // A saved draft can hold a step the form no longer declares.
+    if (!definition) {
+      return true;
     }
 
-    if (original?.validateFields) {
-      return allowsStandardValidation(original.validateFields, data);
-    }
+    return resolveStepCompleteness(definition, stepValue.fields);
+  }
 
-    return true;
+  private getStepDefinition<targetStep extends StepNumbers<value>>(
+    targetStep: targetStep
+  ) {
+    return (
+      this.#originalValue as Record<
+        string,
+        StepCompletenessDefinition | undefined
+      >
+    )[targetStep as string];
   }
 
   private createStepValidateFn<targetStep extends StepNumbers<value>>(
@@ -890,17 +885,11 @@ export class MultiStepFormStepSchemaInternal<
       const original = (this.#originalValue as Record<string, unknown>)[
         targetStep as string
       ] as { validateFields: StandardSchemaValidator };
-      const stepValue = this.value[targetStep] as {
-        fields: Record<string, { defaultValue: unknown }>;
-      };
-      const data = Object.fromEntries(
-        Object.entries(stepValue.fields).map(([name, field]) => [
-          name,
-          field.defaultValue,
-        ])
-      );
 
-      return validateStandardSchema(original.validateFields, data);
+      return validateStandardSchema(
+        original.validateFields,
+        this.getFieldValues(this.value[targetStep]),
+      );
     };
   }
 
@@ -1083,6 +1072,49 @@ export class MultiStepFormStepSchemaInternal<
     };
   }
 
+  /**
+   * The functions attached to a step. They read the live value when called, so they are built
+   * once per definition and stay referentially stable across updates.
+   */
+  private getStepFunctions<targetStep extends StepNumbers<value>>(
+    targetStep: targetStep
+  ) {
+    const definition = this.getStepDefinition(targetStep);
+    const cached = this.#stepFunctions.get(targetStep);
+
+    if (cached && cached.definition === definition) {
+      return cached.functions;
+    }
+
+    const getContext = () => createCtx(this.value, [targetStep]) as never;
+    const update = this.createStepUpdaterFn(targetStep);
+    const reset = this.createStepResetterFn(targetStep);
+    const hasValidateFields =
+      typeof definition === 'object' &&
+      definition !== null &&
+      definition.validateFields !== undefined;
+    const functions = {
+      update,
+      reset,
+      createHelperFn: this.createStepHelperFn([targetStep]),
+      ...(hasValidateFields
+        ? { validate: this.createStepValidateFn(targetStep) }
+        : {}),
+      createReset: createStepReset<value, StepNumbers<value>>({
+        getContext,
+        reset: reset as never,
+      }),
+      createUpdate: createStepUpdate<value, StepNumbers<value>>({
+        getContext,
+        step: { update } as never,
+      }),
+    };
+
+    this.#stepFunctions.set(targetStep, { definition, functions });
+
+    return functions;
+  }
+
   enrichValues<
     values extends Record<string, unknown>,
     additionalProps extends Record<string, unknown>
@@ -1107,19 +1139,11 @@ export class MultiStepFormStepSchemaInternal<
       );
     }
 
-    let enriched = { ...values };
+    const enriched = { ...values };
 
     for (const [key, stepValue] of Object.entries(enriched)) {
       const targetStep = key as StepNumbers<value>;
       const step = Number.parseInt(targetStep.replace('step', ''));
-      const originalStep = (this.#originalValue as Record<string, unknown>)[
-        targetStep as string
-      ];
-      const hasValidateFields =
-        typeof originalStep === 'object' &&
-        originalStep !== null &&
-        'validateFields' in originalStep &&
-        originalStep.validateFields !== undefined;
 
       InvalidInternalStateError.invariant(
         typeof stepValue === 'object' && stepValue !== null,
@@ -1130,32 +1154,29 @@ export class MultiStepFormStepSchemaInternal<
         },
       );
 
-      enriched[targetStep as keyof values] = {
+      const definition = this.getStepDefinition(targetStep);
+
+      // Steps are replaced rather than mutated, so an enriched step is still up to date
+      // unless its lazy definition has loaded since.
+      if (
+        this.#enrichedSteps.has(stepValue) &&
+        this.#enrichedSteps.get(stepValue) === definition
+      ) {
+        continue;
+      }
+
+      const enrichedStep = {
         ...stepValue,
-        update: this.createStepUpdaterFn(targetStep),
-        reset: this.createStepResetterFn(targetStep),
-        createHelperFn: this.createStepHelperFn([targetStep]),
-        isComplete: this.resolveStepIsComplete(targetStep, stepValue),
-        ...(hasValidateFields
-          ? { validate: this.createStepValidateFn(targetStep) }
-          : {}),
+        ...this.getStepFunctions(targetStep),
+        isComplete: this.resolveStepIsComplete(
+          targetStep,
+          stepValue as { fields: object },
+        ),
         ...additionalProps?.(step),
-      } as never;
+      };
 
-      const enrichedStep = enriched[targetStep as keyof values] as unknown as value[
-        StepNumbers<value>
-      ];
-
-      Object.assign(enrichedStep as object, {
-        createReset: createStepReset<value, StepNumbers<value>>({
-          getContext: () => createCtx(this.value, [targetStep]) as never,
-          reset: this.createStepResetterFn(targetStep) as never,
-        }),
-        createUpdate: createStepUpdate<value, StepNumbers<value>>({
-          getContext: () => createCtx(this.value, [targetStep]) as never,
-          step: enrichedStep,
-        }),
-      });
+      this.#enrichedSteps.set(enrichedStep, definition);
+      enriched[targetStep as keyof values] = enrichedStep as never;
     }
 
     return enriched;
