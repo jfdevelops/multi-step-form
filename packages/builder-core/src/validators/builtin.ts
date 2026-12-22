@@ -1,4 +1,5 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec';
+import { isBoundCheck } from '../normalize.js';
 import type { SchemaCheck, SchemaNode } from '../schema.js';
 import { createValidatorAdapter } from './adapter.js';
 import {
@@ -134,8 +135,15 @@ function validateNode(
     return;
   }
 
+  const failedBounds = new Set<SchemaCheck['check']>();
+
   for (const check of node.checks ?? []) {
-    if (!passes(node, check, value, patterns)) {
+    // An empty value that failed "Required" also fails any longer minimum, so report it once.
+    if (!failedBounds.has(check.check) && !passes(node, check, value, patterns)) {
+      if (isBoundCheck(check)) {
+        failedBounds.add(check.check);
+      }
+
       issues.push({ message: check.message ?? defaultCheckMessage(check, node), path });
     }
   }

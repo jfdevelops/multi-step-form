@@ -70,6 +70,7 @@ export {
   type PropertyDescriptor,
   type ResolvedFieldType,
 } from './registry.js';
+export { findContradiction, normalizeSchema } from './normalize.js';
 export {
   buildStepValidator,
   compileStepValidator,

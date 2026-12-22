@@ -6,6 +6,7 @@ import {
   type StepDefinition,
 } from './definition.js';
 import { FormBuilderError } from './errors.js';
+import { normalizeSchema } from './normalize.js';
 import type { FormRegistry } from './registry.js';
 import type { SchemaCheck, SchemaNode } from './schema.js';
 import { defaultCheckMessage } from './validators/checks.js';
@@ -21,6 +22,7 @@ import type {
 /**
  * A field's schema as its step's validator sees it: required text and lists must be non-empty,
  * optional fields accept "nothing entered", and `equalsField` checks become step refinements.
+ * Rules another rule covers are dropped.
  */
 export function resolveFieldSchema(field: FieldDefinition): {
   schema: SchemaNode;
@@ -58,7 +60,7 @@ export function resolveFieldSchema(field: FieldDefinition): {
 
   if (schema.checks?.length === 0) delete schema.checks;
 
-  return { schema, refinements };
+  return { schema: normalizeSchema(schema), refinements };
 }
 
 /**
