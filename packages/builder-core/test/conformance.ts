@@ -70,6 +70,31 @@ export const conformanceStep: StepDefinition = {
         },
       },
     },
+    {
+      id: 'f14',
+      key: 'shape',
+      type: 'object',
+      defaultValue: { kind: 'circle', radius: 1 },
+      schema: {
+        kind: 'union',
+        options: [
+          {
+            kind: 'object',
+            properties: [
+              { key: 'kind', schema: { kind: 'literal', value: 'circle' } },
+              { key: 'radius', schema: { kind: 'number', checks: [{ check: 'min', value: 1 }] } },
+            ],
+          },
+          {
+            kind: 'object',
+            properties: [
+              { key: 'kind', schema: { kind: 'enum', values: ['square', 'cube'] } },
+              { key: 'side', schema: { kind: 'number' } },
+            ],
+          },
+        ],
+      },
+    },
   ],
 };
 
@@ -87,6 +112,7 @@ const valid = {
   scores: { a: 1 },
   agree: true,
   faces: [{ id: '0b5c9a4e-3c9f-4f5b-9a3a-2f6c1d7e8a90', count: 2 }],
+  shape: { kind: 'cube', side: 2 },
 };
 
 function normalizePath(path: readonly (PropertyKey | { key: PropertyKey })[] | undefined) {
@@ -202,6 +228,17 @@ export function describeConformance(adapter: ValidatorAdapter) {
       expect(issues.get('website')).toContain('Must be a valid URL');
       expect(issues.get('profile.name')).toContain('Capitalize it');
       expect(issues.get('tags')).toContain('Must have at most 3 items');
+    });
+
+    it.each([
+      ['breaks a rule of the option it chose', { kind: 'circle', radius: 0 }],
+      ['has the fields of another option', { kind: 'circle', side: 2 }],
+      ['chooses no option', { kind: 'line' }],
+    ])('rejects a discriminated union value that %s', (_name, shape) => {
+      const paths = [...run(adapter, { ...valid, shape }).keys()];
+
+      expect(paths.length).toBeGreaterThan(0);
+      expect(paths.every((path) => path.split('.')[0] === 'shape')).toBe(true);
     });
 
     it('reports equalsField refinements once the fields are otherwise valid', () => {

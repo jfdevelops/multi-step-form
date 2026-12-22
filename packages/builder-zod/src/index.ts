@@ -37,7 +37,15 @@ export const zodSchemaBuilder = createSchemaBuilder({
         length: (schema, check, message) => schema.length(check.value, message),
       }),
     record: (node, { lib, field }) => lib.record(lib.string(), field(node.value), node.message),
-    union: (node, { lib, field }) => lib.union(node.options.map(field), node.message),
+    union: (node, { lib, field, discriminator }) => {
+      const key = discriminator(node)?.key;
+      const options = node.options.map(field);
+
+      return key === undefined
+        ? lib.union(options, node.message)
+        : // A list of built options can't be typed as the non-empty tuple this takes.
+          lib.discriminatedUnion(key, options as never, node.message);
+    },
     unknown: (_node, { lib }) => lib.unknown(),
   },
   object: (entries, { lib }) =>

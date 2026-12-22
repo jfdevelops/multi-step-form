@@ -1,4 +1,9 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec';
+import {
+  findDiscriminator,
+  type Discriminator,
+  type DiscriminatorValue,
+} from '../discriminator.js';
 import { isBoundCheck } from '../normalize.js';
 import type { SchemaCheck, SchemaNode } from '../schema.js';
 import { createValidatorAdapter } from './adapter.js';
@@ -12,6 +17,12 @@ import {
 import type { ResolvedStepSchema, StepValues, ValidatorAdapter } from './types.js';
 
 type Path = (string | number)[];
+
+/** What a step's schema needs worked out once, rather than on every validation. */
+interface PreparedSchema {
+  patterns: Map<SchemaCheck, RegExp>;
+  discriminators: Map<SchemaNode, Discriminator>;
+}
 
 function toTime(value: unknown) {
   if (value instanceof Date) return value.getTime();
@@ -114,15 +125,33 @@ function validateNode(
   value: unknown,
   path: Path,
   issues: StandardSchemaV1.Issue[],
-  patterns: Map<SchemaCheck, RegExp>,
+  prepared: PreparedSchema,
 ) {
   if (value === null && node.nullable) return;
   if (node.optional && (value === undefined || (value === '' && allowsEmptyString(node)))) return;
 
   if (node.kind === 'union') {
+    const discriminator = prepared.discriminators.get(node);
+
+    if (discriminator && isPlainObject(value)) {
+      const { key, options } = discriminator;
+      const option = options.get(value[key] as DiscriminatorValue);
+
+      if (option) {
+        validateNode(option, value, path, issues, prepared);
+      } else {
+        issues.push({
+          message: node.message ?? 'Does not match any allowed shape',
+          path: [...path, key],
+        });
+      }
+
+      return;
+    }
+
     const matches = node.options.some((option) => {
       const optionIssues: StandardSchemaV1.Issue[] = [];
-      validateNode(option, value, path, optionIssues, patterns);
+      validateNode(option, value, path, optionIssues, prepared);
       return optionIssues.length === 0;
     });
 
@@ -139,7 +168,7 @@ function validateNode(
 
   for (const check of node.checks ?? []) {
     // An empty value that failed "Required" also fails any longer minimum, so report it once.
-    if (!failedBounds.has(check.check) && !passes(node, check, value, patterns)) {
+    if (!failedBounds.has(check.check) && !passes(node, check, value, prepared.patterns)) {
       if (isBoundCheck(check)) {
         failedBounds.add(check.check);
       }
@@ -151,31 +180,40 @@ function validateNode(
   if (node.kind === 'object') {
     const object = value as Record<string, unknown>;
     for (const property of node.properties) {
-      validateNode(property.schema, object[property.key], [...path, property.key], issues, patterns);
+      validateNode(property.schema, object[property.key], [...path, property.key], issues, prepared);
     }
   } else if (node.kind === 'record') {
     for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
-      validateNode(node.value, item, [...path, key], issues, patterns);
+      validateNode(node.value, item, [...path, key], issues, prepared);
     }
   } else if (node.kind === 'array') {
     (value as unknown[]).forEach((item, index) =>
-      validateNode(node.item, item, [...path, index], issues, patterns),
+      validateNode(node.item, item, [...path, index], issues, prepared),
     );
   }
 }
 
-function collectPatterns(node: SchemaNode, patterns: Map<SchemaCheck, RegExp>) {
+function prepareSchema(node: SchemaNode, prepared: PreparedSchema) {
   for (const check of node.checks ?? []) {
     if (check.check === 'pattern') {
       const compiled = compilePattern(check);
-      if (compiled instanceof RegExp) patterns.set(check, compiled);
+      if (compiled instanceof RegExp) prepared.patterns.set(check, compiled);
     }
   }
 
-  if (node.kind === 'object') node.properties.forEach((property) => collectPatterns(property.schema, patterns));
-  if (node.kind === 'array') collectPatterns(node.item, patterns);
-  if (node.kind === 'record') collectPatterns(node.value, patterns);
-  if (node.kind === 'union') node.options.forEach((option) => collectPatterns(option, patterns));
+  if (node.kind === 'object') node.properties.forEach((property) => prepareSchema(property.schema, prepared));
+  if (node.kind === 'array') prepareSchema(node.item, prepared);
+  if (node.kind === 'record') prepareSchema(node.value, prepared);
+
+  if (node.kind === 'union') {
+    const discriminator = findDiscriminator(node);
+
+    if (discriminator) {
+      prepared.discriminators.set(node, discriminator);
+    }
+
+    node.options.forEach((option) => prepareSchema(option, prepared));
+  }
 }
 
 /**
@@ -185,9 +223,12 @@ function collectPatterns(node: SchemaNode, patterns: Map<SchemaCheck, RegExp>) {
 export function createSchemaValidator(
   spec: ResolvedStepSchema,
 ): StandardSchemaV1<StepValues, StepValues> {
-  const patterns = new Map<SchemaCheck, RegExp>();
+  const prepared: PreparedSchema = {
+    patterns: new Map(),
+    discriminators: new Map(),
+  };
 
-  spec.fields.forEach((field) => collectPatterns(field.schema, patterns));
+  spec.fields.forEach((field) => prepareSchema(field.schema, prepared));
 
   return {
     '~standard': {
@@ -201,7 +242,7 @@ export function createSchemaValidator(
         const issues: StandardSchemaV1.Issue[] = [];
 
         for (const field of spec.fields) {
-          validateNode(field.schema, input[field.key], [field.key], issues, patterns);
+          validateNode(field.schema, input[field.key], [field.key], issues, prepared);
         }
 
         for (const refinement of spec.refinements) {
