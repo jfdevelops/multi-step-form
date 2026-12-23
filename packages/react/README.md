@@ -3,8 +3,7 @@
 React bindings for `@jfdevelops/multi-step-form-core`. The package adds typed field components,
 selectors, hooks, context, and configurable form components to the framework-agnostic core API.
 
-> This package is currently in beta. Review the migration guide before upgrading from an alpha
-> release.
+> Upgrading from an alpha release? Review the migration guide first.
 
 ## Installation
 

@@ -51,8 +51,10 @@ that reset when your desired outcome is “no draft exists.”
 Conversely, `form.storage.add(valueOrUpdater)` writes a saved document; it is not
 a replacement for updating answers through the runtime. The runtime reads storage
 when it creates an instance and when you call `stepSchema.sync()`, which
-reconciles runtime data with storage and restored metadata. An answer update only
-writes to storage, so it does not pick up a manual write and can overwrite it.
+copies saved answers and the step state you set onto the live steps, then
+computes the remaining state again. Other live settings, such as titles, are left
+alone. An answer update only writes to storage, so it does not pick up a manual
+write and can overwrite it.
 Do not use manual storage writes as a second ongoing answer-update channel.
 
 `sync()` does not notify subscribers. Read the refreshed value from
@@ -70,9 +72,11 @@ the storage write throw.
 operations. An updater passed to `add` receives the storage object's configured
 `data`, not a fresh backend read, so it is not an atomic transaction.
 
-Browser defaults require `window.localStorage`. An unavailable backend produces
-no normal storage actions unless stricter failure is requested. Provide a
-custom backend for other environments. The factory can also allocate inert
+Browser defaults require `window.localStorage`. When it is missing or blocked,
+`get` returns `undefined`, `hasKey` returns `false`, and writes do nothing, unless
+`throwWhenUndefined` is set. A write that the backend rejects, such as one over
+its quota, does not throw. The storage object logs a console warning for the first
+rejection. Provide a custom backend for other environments. The factory can also allocate inert
 storage for instances excluded from persistence.
 
 ## Subscribe and release ownership

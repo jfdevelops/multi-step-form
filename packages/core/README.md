@@ -3,8 +3,7 @@
 Framework-agnostic, type-safe primitives for defining and managing multi-step forms. Use this
 package when you need the schema, state, validation, and storage APIs without React.
 
-> This package is currently in beta. Review the migration guide before upgrading from an alpha
-> release.
+> Upgrading from an alpha release? Review the migration guide first.
 
 ## Installation
 

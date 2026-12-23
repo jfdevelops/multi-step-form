@@ -49,6 +49,9 @@
     "@jfdevelops/multi-step-form-core": "workspace:*",
     "use-sync-external-store": "^1.6.0"
   },
+  "peerDependencies": {
+    "react": "^18.0.0 || ^19.0.0"
+  },
   "publishConfig": {
     "access": "public",
     "provenance": true
