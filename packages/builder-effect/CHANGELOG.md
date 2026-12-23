@@ -1,5 +1,14 @@
 # @jfdevelops/multi-step-form-builder-effect
 
+## 1.0.1
+
+### Patch Changes
+
+- Updated dependencies [8d4063d]
+- Updated dependencies [42b9442]
+- Updated dependencies [f99199f]
+  - @jfdevelops/multi-step-form-builder-core@1.1.0
+
 ## 1.0.0
 
 ### Major Changes

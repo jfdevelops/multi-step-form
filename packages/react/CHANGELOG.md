@@ -1,5 +1,25 @@
 # @jfdevelops/react-multi-step-form
 
+## 1.1.0
+
+### Minor Changes
+
+- 42b9442: Stop shipping ArkType. It only checked the context of the library's own errors, which TypeScript already covers. Error classes, their context types and `createMultiStepFormError` are unchanged, and `defineContext` still accepts any Standard Schema. With `@jfdevelops/create-error` 0.3 it also accepts a function that returns the context or throws.
+
+  The packages are also marked free of side effects, so bundlers drop the parts an application doesn't import.
+
+- f1b0816: Update only the step that changed. Other steps keep their object identity, their `isComplete` and `validateFields` are not run again, and step functions such as `update` stay referentially stable.
+
+  `isComplete` is now evaluated only when its own step's fields change. A predicate that reads anything other than the values it receives no longer refreshes when another step updates.
+
+### Patch Changes
+
+- fbc9972: Keep live values intact when storage is configured. Updates no longer read their own write back from storage, which turned nested dates, files and other values JSON can't represent into plain data. Storage is still read when a form is created and on an explicit `stepSchema.sync()`.
+- Updated dependencies [42b9442]
+- Updated dependencies [f1b0816]
+- Updated dependencies [fbc9972]
+  - @jfdevelops/multi-step-form-core@1.1.0
+
 ## 1.0.0
 
 ### Major Changes
