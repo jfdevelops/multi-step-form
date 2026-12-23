@@ -20,7 +20,16 @@ import {
   type StepOverrides,
 } from '@/steps/steps';
 import { functionalUpdate } from '@/steps/utils';
-import { DEFAULT_STORAGE_KEY, type BaseStorageConfig } from '@/storage';
+import {
+  bindEventHandler,
+  type MultiStepFormEventHandler,
+  type MultiStepFormStepEvent,
+} from '@/events';
+import {
+  DEFAULT_STORAGE_KEY,
+  noopStorage,
+  type BaseStorageConfig,
+} from '@/storage';
 import type {
   CasingType,
   DefaultCasing,
@@ -75,6 +84,12 @@ export interface ConfigureStorageConfig<TInstance extends string> {
   store?: Storage;
   throwWhenUndefined?: boolean;
   /**
+   * Logs a warning when no storage is available and values are only kept in memory.
+   *
+   * @default false
+   */
+  debug?: boolean;
+  /**
    * Which instances should have a real storage backend allocated for them.
    *
    * Instances not listed here (or when this whole `configure` block is omitted) are memory-only
@@ -116,6 +131,14 @@ export type ConfigureOptions<
   defaultOverrides?: WithOverridesMap<TSteps>;
   storage?: ConfigureStorageConfig<InstanceName<TInstances>>;
   update?: ConfigureUpdateConfig<InstanceName<TInstances>>;
+  /**
+   * Called after a step of any instance was updated or reset. Events name the instance, step
+   * and fields, and never include field values.
+   */
+  onEvent?: MultiStepFormEventHandler<
+    InstanceName<TInstances>,
+    StepNumbers<TSteps>
+  >;
 };
 
 export type WithOverridesMap<TSteps extends StepConfig> = Partial<{
@@ -185,21 +208,6 @@ export type DefineValue<TSteps extends StepConfig> = instantiateSteps<{
   steps: TSteps;
 }>;
 
-function createNoopStorage(): Storage {
-  return {
-    length: 0,
-    clear() {},
-    getItem() {
-      return null;
-    },
-    key() {
-      return null;
-    },
-    removeItem() {},
-    setItem() {},
-  };
-}
-
 /**
  * Resolves {@linkcode ConfigureUpdateConfig.updateStorage} for a given instance.
  *
@@ -260,6 +268,7 @@ class MultiStepFormInstanceImpl<const def extends DefineConfig>
   readonly #rawSteps: def['steps'];
   readonly #storageConfig: BaseStorageConfig<string>;
   readonly #onRebuild: (next: MultiStepFormInstanceImpl<def>) => void;
+  readonly #onEvent?: (event: MultiStepFormStepEvent) => void;
   #overridesApplied: boolean;
 
   constructor(options: {
@@ -269,6 +278,7 @@ class MultiStepFormInstanceImpl<const def extends DefineConfig>
     instanceName: string;
     onRebuild: (next: MultiStepFormInstanceImpl<def>) => void;
     overridesApplied?: boolean;
+    onEvent?: (event: MultiStepFormStepEvent) => void;
   }) {
     const {
       steps,
@@ -277,18 +287,21 @@ class MultiStepFormInstanceImpl<const def extends DefineConfig>
       instanceName,
       onRebuild,
       overridesApplied = false,
+      onEvent,
     } = options;
 
     super({
       steps,
       nameTransformCasing,
       storage: storageConfig,
+      onEvent,
     } as never);
 
     this.instanceName = instanceName;
     this.#rawSteps = steps;
     this.#storageConfig = storageConfig;
     this.#onRebuild = onRebuild;
+    this.#onEvent = onEvent;
     this.#overridesApplied = overridesApplied;
   }
 
@@ -312,6 +325,7 @@ class MultiStepFormInstanceImpl<const def extends DefineConfig>
       storageConfig: this.#storageConfig,
       instanceName: this.instanceName,
       onRebuild: this.#onRebuild,
+      onEvent: this.#onEvent,
       overridesApplied: true,
     });
 
@@ -432,7 +446,7 @@ function resolveStorageConfig<
   if (!shouldPersist) {
     return {
       key: `__memory__:${instanceName}`,
-      store: createNoopStorage(),
+      store: noopStorage,
     };
   }
 
@@ -452,6 +466,7 @@ function resolveStorageConfig<
     key: key ?? DEFAULT_STORAGE_KEY,
     store: storage!.store,
     throwWhenUndefined: storage!.throwWhenUndefined,
+    debug: storage!.debug,
   };
 }
 
@@ -494,6 +509,7 @@ function createFactory<
       storageConfig,
       instanceName,
       onRebuild: (next) => setActive(instanceName, next),
+      onEvent: bindEventHandler(configureOptions.onEvent, instanceName),
     });
 
     setActive(instanceName, instance);

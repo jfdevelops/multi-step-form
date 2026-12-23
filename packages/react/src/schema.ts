@@ -115,6 +115,7 @@ export class MultiStepFormSchema<
   readonly #formConfig: MultiStepFormSchemaConfig.FormConfig<def, value> =
     undefined as never;
   readonly #formLibrary?: AnyFormLibraryAdapter;
+  readonly #onEvent: def['onEvent'];
 
   constructor(config: MultiStepFormSchema.config<def, value>) {
     const {
@@ -124,6 +125,7 @@ export class MultiStepFormSchema<
       storage,
       context,
       formLibrary,
+      onEvent,
     } = config;
     const options = {
       steps,
@@ -131,9 +133,14 @@ export class MultiStepFormSchema<
       storage,
       form,
       formLibrary,
+      onEvent,
     } as MultiStepFormStepSchema.config<def, value>;
 
-    super(options);
+    // The React step schema below replaces the base one, so only it reports.
+    super({
+      ...options,
+      storage: storage && { ...storage, debug: false },
+    });
 
     this.stepSchema = new MultiStepFormStepSchema(options);
     this.stepSchema.subscribe(() => {
@@ -144,10 +151,12 @@ export class MultiStepFormSchema<
         DEFAULT_STORAGE_KEY) as StepSchema.inferStorageKey<def>,
       store: storage?.store,
       throwWhenUndefined: storage?.throwWhenUndefined,
+      debug: storage?.debug,
     };
     this.storage = new MultiStepFormStorage({
       data: this.stepSchema.value,
       ...this.storageConfig,
+      debug: false,
     });
     if (context) {
       this.context = context;
@@ -157,6 +166,7 @@ export class MultiStepFormSchema<
       this.#formConfig = form;
     }
     this.#formLibrary = formLibrary;
+    this.#onEvent = onEvent;
   }
 
   /**
@@ -199,7 +209,7 @@ export class MultiStepFormSchema<
     MultiStepFormSchema.withFormDef<def, formConfig>,
     MultiStepFormSchema.withFormValue<def, formConfig, value>
   > {
-    const { key, store, throwWhenUndefined } = this.storageConfig;
+    const { key, store, throwWhenUndefined, debug } = this.storageConfig;
 
     return new MultiStepFormSchema<
       MultiStepFormSchema.withFormDef<def, formConfig>,
@@ -208,11 +218,13 @@ export class MultiStepFormSchema<
       steps: this.stepSchema.original,
       form: config,
       formLibrary: this.#formLibrary,
+      onEvent: this.#onEvent,
       nameTransformCasing: this.stepSchema.defaultNameTransformationCasing,
       storage: {
         key,
         store,
         throwWhenUndefined: throwWhenUndefined,
+        debug,
       },
     } as never);
   }
@@ -222,11 +234,13 @@ export class MultiStepFormSchema<
       steps: this.stepSchema.original,
       form: this.#formConfig,
       formLibrary: this.#formLibrary,
+      onEvent: this.#onEvent,
       nameTransformCasing: this.stepSchema.defaultNameTransformationCasing,
       storage: {
         key: this.storageConfig.key,
         store: this.storageConfig.store,
         throwWhenUndefined: this.storageConfig.throwWhenUndefined,
+        debug: this.storageConfig.debug,
       },
     } as never);
 

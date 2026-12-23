@@ -30,6 +30,7 @@ import {
 } from '@/steps/completeness';
 import { createStepUpdate } from '@/update';
 import { createStepReset } from '@/reset';
+import type { MultiStepFormStepEvent } from '@/events';
 import type { BaseStorageConfig, DefaultStorageKey } from '@/storage';
 import {
   MultiStepFormLogger,
@@ -109,6 +110,13 @@ function verifyUpdate<def, paths extends DeepKeys<def>>(options: {
   }
 }
 
+/** Drops the parent paths that object notation adds, such as `fields` for `fields.email`. */
+function getLeafPaths(paths: readonly string[]) {
+  return paths.filter(
+    (path) => !paths.some((other) => other.startsWith(`${path}.`)),
+  );
+}
+
 export namespace MultiStepFormStepSchemaInternal {
   export interface Options<
     def extends StepSchema.Config,
@@ -132,6 +140,8 @@ export namespace MultiStepFormStepSchemaInternal {
      * @returns
      */
     setValue: (value: value) => void;
+    /** Called after a step was updated or reset. */
+    onEvent?: (event: MultiStepFormStepEvent) => void;
   }
 }
 
@@ -151,6 +161,8 @@ export namespace StepSchema {
        * The options for the storage module.
        */
       storage?: BaseStorageConfig<TStorageKey>;
+      /** Called after a step was updated or reset. */
+      onEvent?: (event: MultiStepFormStepEvent) => void;
     };
 
   export type inferStorageKey<T> = T extends Config
@@ -170,6 +182,7 @@ export class MultiStepFormStepSchemaInternal<
   readonly #defaultNameTransformationCasing?: def['nameTransformCasing'];
   readonly #getValue: () => value;
   readonly #setValue: (value: value) => void;
+  readonly #onEvent?: (event: MultiStepFormStepEvent) => void;
   /** Steps `enrichValues` produced, with the definition they were enriched for. */
   readonly #enrichedSteps = new WeakMap<
     object,
@@ -206,12 +219,14 @@ export class MultiStepFormStepSchemaInternal<
       setValue,
       originalValue,
       defaultNameTransformationCasing,
+      onEvent,
     } = options;
 
     this.#originalValue = originalValue;
     this.#defaultNameTransformationCasing = defaultNameTransformationCasing;
     this.#getValue = getValue;
     this.#setValue = setValue;
+    this.#onEvent = onEvent;
   }
 
   resolveStateValues(
@@ -405,7 +420,9 @@ export class MultiStepFormStepSchemaInternal<
       update: this.createHelperFnInputUpdate([targetStep]),
       reset: this.createHelperFnInputReset([targetStep]),
     });
-    logger.info(`The updated data is ${JSON.stringify(updated, null, 2)}`);
+    logger.info(
+      () => `The updated data is ${JSON.stringify(updated, null, 2)}`,
+    );
 
     // TODO validate `updater` - will have to be done in each case (I think)
 
@@ -471,7 +488,10 @@ export class MultiStepFormStepSchemaInternal<
       };
 
       this.handlePostUpdate(updatedValue);
-      logger.info(`The new value is: ${JSON.stringify(updatedValue, null, 2)}`);
+      logger.info(
+        () => `The new value is: ${JSON.stringify(updatedValue, null, 2)}`,
+      );
+      this.#onEvent?.({ type: 'step.updated', step: targetStep, fields: 'all' });
 
       return;
     }
@@ -518,7 +538,10 @@ export class MultiStepFormStepSchemaInternal<
       };
 
       this.handlePostUpdate(updatedValue);
-      logger.info(`The new value is: ${JSON.stringify(updatedValue, null, 2)}`);
+      logger.info(
+        () => `The new value is: ${JSON.stringify(updatedValue, null, 2)}`,
+      );
+      this.#onEvent?.({ type: 'step.updated', step: targetStep, fields: [...fields] });
 
       return;
     }
@@ -567,7 +590,10 @@ export class MultiStepFormStepSchemaInternal<
         }).format(Object.keys(fields))}`
       );
       this.handlePostUpdate(updatedValue);
-      logger.info(`The new value is: ${JSON.stringify(updatedValue, null, 2)}`);
+      logger.info(
+        () => `The new value is: ${JSON.stringify(updatedValue, null, 2)}`,
+      );
+      this.#onEvent?.({ type: 'step.updated', step: targetStep, fields: getLeafPaths(keys) });
 
       return;
     }
@@ -648,6 +674,11 @@ export class MultiStepFormStepSchemaInternal<
       logger.info(`Resetting ${message}`);
       this.handlePostUpdate(config.updatedValues);
       logger.info(`Reset ${message}`);
+      this.#onEvent?.({
+        type: 'step.reset',
+        step: targetStep,
+        fields: getLeafPaths(fields),
+      });
     };
   }
 
@@ -679,6 +710,7 @@ export class MultiStepFormStepSchemaInternal<
         [targetStep]: originalValues[targetStep],
       });
       logger.info(`Reset all fields for ${targetStep}`);
+      this.#onEvent?.({ type: 'step.reset', step: targetStep, fields: 'all' });
 
       return;
     }

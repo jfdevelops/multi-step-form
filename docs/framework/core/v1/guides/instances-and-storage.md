@@ -108,7 +108,8 @@ requests. A storage key does not create an in-memory session boundary.
 Default browser storage is unavailable without `window`, or when the browser
 blocks `localStorage`. The form then keeps answers in memory. The storage layer
 can accept a custom `store`; `throwWhenUndefined` throws an `InvalidStorageError`
-instead of falling back to memory. If the storage backend rejects a write, for
+instead of falling back to memory, and `debug: true` logs a console warning when
+that fallback happens. If the storage backend rejects a write, for
 example because it is full, the live answers still update and the first rejection
 is logged as a console warning.
 Access `sessionStorage` or `localStorage` only in browser code.

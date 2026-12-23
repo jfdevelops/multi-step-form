@@ -36,7 +36,7 @@ export function resolvedCtxCreator<
     const additionalCtx = ctxData({ ctx: values } as never);
 
     logger.info(
-      `Addition context is: ${JSON.stringify(additionalCtx, null, 2)}`,
+      () => `Additional context is: ${JSON.stringify(additionalCtx, null, 2)}`,
     );
 
     const resolvedCtx = {
@@ -44,7 +44,9 @@ export function resolvedCtxCreator<
       ...additionalCtx,
     };
 
-    logger.info(`Resolved context is: ${JSON.stringify(resolvedCtx, null, 2)}`);
+    logger.info(
+      () => `Resolved context is: ${JSON.stringify(resolvedCtx, null, 2)}`,
+    );
 
     return resolvedCtx;
   };

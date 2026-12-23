@@ -17,7 +17,7 @@ building shared controls, custom workflows, adapters, or tooling around an insta
 | Build reusable setters, patches, and resets | [Action factories](action-factories.md) |
 | Generate labels and transform casing | [Labels and casing](labels-and-casing.md) |
 | Read, write, and remove stored drafts | [Storage and lifecycle](storage-and-lifecycle.md) |
-| Log operations and handle typed errors | [Diagnostics](diagnostics.md) |
+| Observe changes and handle typed errors | [Diagnostics](diagnostics.md) |
 | Compose callable APIs or construct resolved data | [Low-level composition](composition.md) |
 | Extract and transform public types | [Type utilities](type-utilities.md) |
 | Resolve dates, validation, and overrides | [Dates and resolution](dates-and-resolution.md) |

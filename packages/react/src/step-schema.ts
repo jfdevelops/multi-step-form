@@ -184,6 +184,7 @@ export class MultiStepFormStepSchema<
       defaultNameTransformationCasing: this.defaultNameTransformationCasing,
       getValue: () => this.value,
       setValue: (next) => this.handlePostUpdate(next as never),
+      onEvent: config.onEvent,
     });
     this.#form = form;
 

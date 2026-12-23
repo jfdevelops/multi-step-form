@@ -31,7 +31,7 @@ export class MultiStepFormSchema<
   constructor(options: def) {
     super();
 
-    const { steps, nameTransformCasing, storage } = options;
+    const { steps, nameTransformCasing, storage, onEvent } = options;
 
     this.defaultNameTransformationCasing = setCasingType(
       nameTransformCasing,
@@ -40,16 +40,20 @@ export class MultiStepFormSchema<
       steps,
       nameTransformCasing: this.defaultNameTransformationCasing,
       storage,
+      onEvent,
     } as never);
     this.storageConfig = {
       key: (storage?.key ??
         DEFAULT_STORAGE_KEY) as StepSchema.inferStorageKey<def>,
       store: storage?.store,
       throwWhenUndefined: storage?.throwWhenUndefined,
+      debug: storage?.debug,
     };
     this.storage = new MultiStepFormStorage({
       data: this.stepSchema.value,
       ...this.storageConfig,
+      // The step schema's storage already reports for this form.
+      debug: false,
     });
 
     this.stepSchema.subscribe(() => {
