@@ -1,5 +1,28 @@
 # @jfdevelops/multi-step-form-builder-core
 
+## 1.1.0
+
+### Minor Changes
+
+- 8d4063d: Validate a union of objects against the option its value chose, when a required literal or enum property tells the options apart. Issues now point at the field that is wrong, such as `shape.radius`, instead of saying the whole value matches no option. An unknown choice is reported on the property that makes it.
+
+  The Zod adapter builds these unions with `z.discriminatedUnion` and the Valibot adapter with `v.variant`. `findDiscriminator` is exported, and custom schema builders can call `ctx.discriminator(node)`.
+
+- 42b9442: Stop shipping ArkType. It only checked the context of the library's own errors, which TypeScript already covers. Error classes, their context types and `createMultiStepFormError` are unchanged, and `defineContext` still accepts any Standard Schema. With `@jfdevelops/create-error` 0.3 it also accepts a function that returns the context or throws.
+
+  The packages are also marked free of side effects, so bundlers drop the parts an application doesn't import.
+
+- f99199f: Report limits no value can meet together, such as a minimum above the maximum, as an `unsatisfiable-schema` error from `validateDefinition`. Validators and generated code now leave out rules a stricter one covers, and the built-in validator reports only a value's first failing minimum and maximum.
+
+  `normalizeSchema` and `findContradiction` are exported for custom adapters and editors.
+
+### Patch Changes
+
+- Updated dependencies [42b9442]
+- Updated dependencies [f1b0816]
+- Updated dependencies [fbc9972]
+  - @jfdevelops/multi-step-form-core@1.1.0
+
 ## 1.0.0
 
 ### Major Changes
