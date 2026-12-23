@@ -72,6 +72,41 @@ describe('incremental step updates', () => {
     expect(validateSecond).not.toHaveBeenCalled();
   });
 
+  it('runs an "isComplete" predicate only when its own step changes', () => {
+    let termsAccepted = false;
+    const isComplete = vi.fn(() => termsAccepted);
+    const form = defineMultiStepForm({
+      steps: {
+        step1: { title: 'First', fields: { name: { defaultValue: '' } } },
+        step2: {
+          title: 'Second',
+          fields: { note: { defaultValue: '' } },
+          isComplete,
+        },
+      },
+    }).configure()();
+
+    isComplete.mockClear();
+    termsAccepted = true;
+    form.stepSchema.value.step1.update({
+      fields: ['fields.name.defaultValue'],
+      updater: 'Taylor',
+    });
+
+    // The predicate reads outside its own values, so another step's update can't refresh it.
+    expect(isComplete).not.toHaveBeenCalled();
+    expect(form.stepSchema.value.step2.isComplete).toBe(false);
+
+    form.stepSchema.value.step2.update({
+      fields: ['fields.note.defaultValue'],
+      updater: 'Done',
+    });
+
+    expect(isComplete).toHaveBeenCalledTimes(1);
+    expect(isComplete).toHaveBeenLastCalledWith({ note: 'Done' });
+    expect(form.stepSchema.value.step2.isComplete).toBe(true);
+  });
+
   it('validates only the step that was reset', () => {
     const form = createForm();
 
