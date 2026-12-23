@@ -317,8 +317,8 @@ importers:
   packages/builder-core:
     dependencies:
       '@jfdevelops/create-error':
-        specifier: ^0.2.1
-        version: 0.2.1
+        specifier: ^0.3.0
+        version: 0.3.0
       '@jfdevelops/multi-step-form-core':
         specifier: workspace:*
         version: link:../core
@@ -486,8 +486,8 @@ importers:
   packages/core:
     dependencies:
       '@jfdevelops/create-error':
-        specifier: ^0.2.1
-        version: 0.2.1
+        specifier: ^0.3.0
+        version: 0.3.0
       '@standard-schema/spec':
         specifier: ^1.1.0
         version: 1.1.0
@@ -1429,8 +1429,8 @@ packages:
     engines: {node: '>=22.12.0'}
     hasBin: true
 
-  '@jfdevelops/create-error@0.2.1':
-    resolution: {integrity: sha512-sTbCdEy+f850Qqlo3SpGMk7GydQn+IvMDQ/ZkwTuwZvCWsbZrSfysOMIrPiJeaM6nhMZP/cSMcnTwN/PpiOMCA==}
+  '@jfdevelops/create-error@0.3.0':
+    resolution: {integrity: sha512-0FSqcHGsxhIAAdupeU6JPkwtNMjejsIIFA3Zqr2n/dOaOE0h8pq/xJOyTrI/rpCP2fJBgN2CeMAq5FSIzQ33Nw==}
     engines: {node: '>=20.19.0'}
 
   '@jfdevelops/docs@0.2.0':
@@ -5904,7 +5904,7 @@ snapshots:
       yaml: 2.9.1
       zod: 4.6.7
 
-  '@jfdevelops/create-error@0.2.1':
+  '@jfdevelops/create-error@0.3.0':
     dependencies:
       '@standard-schema/spec': 1.1.0
 

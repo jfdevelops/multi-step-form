@@ -1,5 +1,4 @@
 import { createMultiStepFormError } from '@jfdevelops/multi-step-form-core';
-import { errorContext } from '@jfdevelops/multi-step-form-core/_internals';
 import type { ImportBindingKind } from './kinds.js';
 
 export interface InvalidImportBindingContext {
@@ -16,7 +15,7 @@ export class InvalidImportBindingError extends createMultiStepFormError({
   code: 'invalidImportBinding',
   scope: 'importBinding',
 })
-  .defineContext(errorContext<InvalidImportBindingContext>())
+  .defineContext((context: InvalidImportBindingContext) => context)
   .implement(({ context, scope }) => {
     const validKinds = new Intl.ListFormat('en', {
       style: 'long',

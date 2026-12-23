@@ -46,7 +46,7 @@
     "provenance": true
   },
   "dependencies": {
-    "@jfdevelops/create-error": "^0.2.1",
+    "@jfdevelops/create-error": "^0.3.0",
     "@standard-schema/spec": "^1.1.0"
   }
 }

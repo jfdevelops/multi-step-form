@@ -1,5 +1,4 @@
 import { createMultiStepFormError } from '@jfdevelops/multi-step-form-core';
-import { errorContext } from '@jfdevelops/multi-step-form-core/_internals';
 
 export interface FormBuilderErrorContext {
   scope: 'builder';
@@ -18,7 +17,7 @@ export class FormBuilderError extends createMultiStepFormError({
   code: 'formBuilder',
   scope: 'builder',
 })
-  .defineContext(errorContext<FormBuilderErrorContext>())
+  .defineContext((context: FormBuilderErrorContext) => context)
   .implement(
     ({ context, scope }) => `[${scope}:${context.operation}]: ${context.reason}`,
   ) {}

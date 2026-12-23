@@ -1,4 +1,3 @@
-import { errorContext } from './error-context.js';
 import { createMultiStepFormError } from './multi-step-form-error.js';
 
 export interface InvalidContextContext {
@@ -14,5 +13,5 @@ export class InvalidContextError extends createMultiStepFormError({
   code: 'invalidContext',
   scope: 'context',
 })
-  .defineContext(errorContext<InvalidContextContext>())
+  .defineContext((context: InvalidContextContext) => context)
   .implement(({ context, scope }) => `[${scope}]: ${context.reason}`) {}

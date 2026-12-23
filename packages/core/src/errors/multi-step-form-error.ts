@@ -1,5 +1,4 @@
 import { createError } from '@jfdevelops/create-error';
-import { errorContext } from './error-context.js';
 
 function makeJsonSafe(value: unknown): unknown {
   if (value === undefined) {
@@ -24,19 +23,21 @@ function makeJsonSafe(value: unknown): unknown {
 
 /**
  * Creates a multi-step-form error class. The definition's `scope` is added to the context, so
- * constructors take the context without it. `defineContext` accepts any synchronous Standard
- * Schema, e.g. an ArkType, Zod or Valibot one.
+ * constructors take the context without it. `defineContext` accepts a function that returns the
+ * context or throws, or any synchronous Standard Schema, e.g. an ArkType, Zod or Valibot one.
  *
  * ```ts
  * class InvalidFieldError extends createMultiStepFormError({ code: 'invalidField', scope: 'field' })
- *   .defineContext(type({ scope: "'field'", reason: 'string' }))
+ *   .defineContext((context: { scope: 'field'; reason: string }) => context)
  *   .implement(({ context, scope }) => `[${scope}]: ${context.reason}`) {}
  *
  * new InvalidFieldError({ reason: 'The field is missing' });
  * ```
  */
 export const createMultiStepFormError = createError({
-  definition: errorContext<{ code: string; scope: string }>(),
+  // Definitions and contexts are only checked by TypeScript: every caller is typed, so validating
+  // them at runtime would cost each application its size and startup time for nothing.
+  definition: (definition: { code: string; scope: string }) => definition,
   data: {
     property: 'context',
     resolve: ({ definition, input }) =>

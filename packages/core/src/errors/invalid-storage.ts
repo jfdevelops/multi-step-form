@@ -1,4 +1,3 @@
-import { errorContext } from './error-context.js';
 import { createMultiStepFormError } from './multi-step-form-error.js';
 
 export interface InvalidStorageContext {
@@ -14,5 +13,5 @@ export class InvalidStorageError extends createMultiStepFormError({
   code: 'invalidStorage',
   scope: 'storage',
 })
-  .defineContext(errorContext<InvalidStorageContext>())
+  .defineContext((context: InvalidStorageContext) => context)
   .implement(({ context, scope }) => `[${scope}]: ${context.reason}`) {}

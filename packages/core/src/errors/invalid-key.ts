@@ -1,4 +1,3 @@
-import { errorContext } from './error-context.js';
 import { createMultiStepFormError } from './multi-step-form-error.js';
 
 export interface InvalidKeyContext {
@@ -12,7 +11,7 @@ export class InvalidKeyError extends createMultiStepFormError({
   code: 'invalidKey',
   scope: 'invalidKey',
 })
-  .defineContext(errorContext<InvalidKeyContext>())
+  .defineContext((context: InvalidKeyContext) => context)
   .implement(({ context, scope }) => {
     const formatter = new Intl.ListFormat('en', {
       style: 'long',

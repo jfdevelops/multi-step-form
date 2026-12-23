@@ -1,4 +1,3 @@
-import { errorContext } from './error-context.js';
 import { createMultiStepFormError } from './multi-step-form-error.js';
 
 export interface NoActiveInstanceContext {
@@ -12,5 +11,5 @@ export class NoActiveInstanceError extends createMultiStepFormError({
   code: 'noActiveInstance',
   scope: 'instance',
 })
-  .defineContext(errorContext<NoActiveInstanceContext>())
+  .defineContext((context: NoActiveInstanceContext) => context)
   .implement(({ context, scope }) => `[${scope}]: ${context.reason}`) {}

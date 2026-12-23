@@ -1,5 +1,4 @@
 import type { path } from '@/utils/path';
-import { errorContext } from './error-context.js';
 import { createMultiStepFormError } from './multi-step-form-error.js';
 
 export interface UpdateMismatchContext {
@@ -17,7 +16,7 @@ export class UpdateMismatchError extends createMultiStepFormError({
   code: 'updateMismatch',
   scope: 'update',
 })
-  .defineContext(errorContext<UpdateMismatchContext>())
+  .defineContext((context: UpdateMismatchContext) => context)
   .implement(
     ({ context, scope }) =>
       `[${scope}]: value mismatches for targetStep="${context.targetStep}", fields=${JSON.stringify(
