@@ -85,7 +85,10 @@ synchronous Standard Schema boundary. It returns a callable with
 
 The context exposes `chain` for method-style checks, `actions` for pipeline-style
 checks, `field` for nested schemas, `lib` for the wrapped library module,
-`bound` for numeric/date bounds, and shared code-generation tools. Unhandled
+`bound` for numeric/date bounds, `discriminator` for the property that tells a
+union's options apart, and shared code-generation tools. `discriminator(node)`
+returns its `key` and a map from each value to its option, or `undefined` when no
+property qualifies. Use it when the library has a discriminated union. Unhandled
 checks in a handler map are skipped; implement them or reject the corresponding
 nodes through support rules rather than silently losing validation.
 

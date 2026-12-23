@@ -215,8 +215,7 @@ describe('field metadata: placeholder, isRequired, errorMessage', () => {
       expectedMetadata.birthDate,
     );
 
-    // An update persists the step to storage and immediately syncs back from it —
-    // the exact path that used to drop metadata lost in the JSON round trip.
+    // An update persists the step to storage, which must not affect in-memory metadata.
     instance.stepSchema.update({
       targetStep: 'step1',
       fields: ['fields.firstName.defaultValue'],

@@ -55,6 +55,10 @@ Otherwise `validateFields` determines it when present. With neither, a step is
 complete. A custom predicate can therefore replace validator-driven readiness
 rather than automatically combining both rules.
 
+Updating one step leaves every other step's completion as it was, without running
+their predicates again. Base a predicate only on the values it receives: one that
+reads outside state can keep an outdated result.
+
 Completion is synchronous. Use a synchronous supported validator for that
 decision, and represent remote eligibility as resolved application state.
 Validator transformations do not mean that every edited field has already been

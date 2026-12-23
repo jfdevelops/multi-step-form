@@ -1,4 +1,5 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec';
+import { findDiscriminator, type Discriminator } from '../discriminator.js';
 import type {
   ObjectProperty,
   SchemaCheck,
@@ -61,6 +62,8 @@ export interface SchemaBuilderContext<TLib> extends Codegen {
    * can't be called on it, so pass children to the library's functions instead.
    */
   field(node: SchemaNode): never;
+  /** The property that tells a union's options apart, for libraries that can pick an option by it. */
+  discriminator(node: SchemaNodeOf<'union'>): Discriminator | undefined;
   /** Whether the node's "nothing entered" value is `''`, which optional nodes must accept. */
   allowsEmptyString(node: SchemaNode): boolean;
   /** A `min`/`max` bound: a `Date` on date nodes, else a number. */
@@ -268,6 +271,7 @@ export function createSchemaBuilder<
             ? [handler(check, codegen.message(check, schema)) as ActionOf<H>]
             : [];
         }),
+      discriminator: findDiscriminator,
       allowsEmptyString,
       bound: (
         check: Extract<SchemaCheck, { check: 'min' | 'max' }>,

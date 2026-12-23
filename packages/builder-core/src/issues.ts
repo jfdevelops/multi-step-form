@@ -4,8 +4,10 @@ import {
   resolveStepLibrary,
   type FormDefinition,
 } from './definition.js';
+import { findContradiction } from './normalize.js';
 import type { FormRegistry } from './registry.js';
 import { matchesSchema, walkSchema, type SchemaPath } from './schema.js';
+import { resolveFieldSchema } from './validation.js';
 
 export type DefinitionIssueCode =
   | 'no-steps'
@@ -16,6 +18,7 @@ export type DefinitionIssueCode =
   | 'unknown-field-type'
   | 'unknown-validator'
   | 'unsupported-schema'
+  | 'unsatisfiable-schema'
   | 'invalid-property-key'
   | 'duplicate-property-key'
   | 'empty-choice'
@@ -240,6 +243,24 @@ export function validateDefinition(
             code: 'empty-choice',
             severity: 'error',
             message: `${describePath(schemaPath)} has no allowed values`,
+            nodeId: field.id,
+            path: 'schema',
+            schemaPath,
+          });
+        }
+
+        // A required field's own node also has to be non-empty, as its validator sees it.
+        const contradiction = library
+          ? findContradiction(
+              schemaPath.length === 0 ? resolveFieldSchema(field).schema : node,
+            )
+          : undefined;
+
+        if (contradiction) {
+          issues.push({
+            code: 'unsatisfiable-schema',
+            severity: 'error',
+            message: contradiction,
             nodeId: field.id,
             path: 'schema',
             schemaPath,

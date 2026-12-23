@@ -101,7 +101,8 @@ const blocking = issues.filter((issue) => issue.severity === 'error');
 
 Issues identify a node, a code, a message, and sometimes a property or schema
 path. They cover authoring problems such as empty steps, duplicate keys, missing
-registry types, incompatible defaults, and dangling field references.
+registry types, incompatible defaults, limits that contradict each other, and
+dangling field references.
 The running builder already exposes these issues in its snapshot.
 
 `validateDefinition` expects a definition-shaped object. Validate the outer

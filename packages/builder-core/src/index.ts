@@ -71,6 +71,12 @@ export {
   type ResolvedFieldType,
 } from './registry.js';
 export {
+  findDiscriminator,
+  type Discriminator,
+  type DiscriminatorValue,
+} from './discriminator.js';
+export { findContradiction, normalizeSchema } from './normalize.js';
+export {
   buildStepValidator,
   compileStepValidator,
   resolveFieldSchema,
@@ -97,7 +103,7 @@ export {
 export {
   IMPORT_BINDING_KINDS,
   type ImportBindingKind,
-} from './validators/import-bindings/schema.js';
+} from './validators/import-bindings/kinds.js';
 export {
   createSchemaBuilder,
   type ActionHandlers,

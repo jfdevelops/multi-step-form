@@ -4,6 +4,7 @@
   "description": "Framework-agnostic headless form builder for @jfdevelops/multi-step-form",
   "repository": "https://github.com/jfdevelops/multi-step-form",
   "type": "module",
+  "sideEffects": false,
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.cts",
@@ -32,10 +33,9 @@
   "author": "Joey Finkel",
   "license": "MIT",
   "dependencies": {
-    "@jfdevelops/create-error": "^0.2.1",
+    "@jfdevelops/create-error": "^0.3.0",
     "@jfdevelops/multi-step-form-core": "workspace:*",
-    "@standard-schema/spec": "^1.1.0",
-    "arktype": "^2.2.9"
+    "@standard-schema/spec": "^1.1.0"
   },
   "devDependencies": {
     "typescript": "^5.9.2",

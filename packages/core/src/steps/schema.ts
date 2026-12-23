@@ -466,7 +466,7 @@ export class MultiStepFormStepSchema<
       setValue: (next) => this.handlePostUpdate(next),
     });
 
-    this.value = this.#internal.enrichValues(this.value);
+    this.value = this.enrichStepValues(this.value);
     this.#storage = new MultiStepFormStorage({
       data: this.value,
       key: (storage?.key ??
@@ -750,10 +750,17 @@ export class MultiStepFormStepSchema<
       const resolvedStateValues = this.#internal.resolveStateValues(
         restoredValues,
       );
-      const enrichedValues = this.#internal.enrichValues(resolvedStateValues);
 
-      this.value = { ...enrichedValues };
+      this.value = this.enrichStepValues(resolvedStateValues);
     }
+  }
+
+  /**
+   * Attaches each step's functions and completeness. Subclasses override this to attach
+   * their own step properties, so every new `value` gets them the same way.
+   */
+  protected enrichStepValues(values: value): value {
+    return this.#internal.enrichValues(values);
   }
 
   hasOverrides<targetStep extends StepNumbers<value>>(step: targetStep) {
@@ -856,7 +863,7 @@ export class MultiStepFormStepSchema<
             step,
             getDefaultValues(instantiated as value, step) as Record<string, unknown>,
           );
-          this.handlePostUpdate(this.#internal.enrichValues(next));
+          this.handlePostUpdate(next);
         }
         const override = this.getStepOverride(step);
 
@@ -951,13 +958,15 @@ export class MultiStepFormStepSchema<
   }
 
   protected handlePostUpdate(next: value) {
-    this.value = this.#internal.resolveStateValues(next, {
+    const resolvedStateValues = this.#internal.resolveStateValues(next, {
       previousValues: this.value,
       resetSelectedLiterals: true,
     });
 
+    // The in-memory value is authoritative. Storage is only read on load and on an explicit
+    // `sync()`, since reading a write back would replace values JSON can't represent.
+    this.value = this.enrichStepValues(resolvedStateValues);
     this.__getStorage().add(this.value);
-    this.sync();
     this.notify();
   }
 

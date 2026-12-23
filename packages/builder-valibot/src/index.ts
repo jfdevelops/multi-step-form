@@ -74,7 +74,14 @@ export const valibotSchemaBuilder = createSchemaBuilder({
         }),
       ),
     record: (node, { lib, field }) => lib.record(lib.string(), field(node.value), node.message),
-    union: (node, { lib, field }) => lib.union(node.options.map(field), node.message),
+    union: (node, { lib, field, discriminator }) => {
+      const key = discriminator(node)?.key;
+      const options = node.options.map(field);
+
+      return key === undefined
+        ? lib.union(options, node.message)
+        : lib.variant(key, options, node.message);
+    },
     unknown: (_node, { lib }) => lib.unknown(),
   },
   object: (entries, { lib }) =>

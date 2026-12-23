@@ -119,6 +119,19 @@ panel. A code-owned rule can be shown in the editor but cannot be edited as a
 schema tree. See [code-owned compilation](code-generation.md#handle-code-owned-logic-explicitly)
 for restoring that logic at runtime.
 
+## Understand redundant and conflicting checks
+
+Validators and generated code leave out a check that a stricter one covers. A
+string with `minLength` 3 and `minLength` 8 is validated against 8 only. A check
+with its own `message` stays when dropping it would lose that message, and so does
+the “Required” message of a text `minLength` of 1.
+
+Limits that no value can meet together, such as `min` 10 with `max` 5, produce an
+`unsatisfiable-schema` definition issue in steps that validate with a schema. The
+issue quotes both checks' messages. With an `integer` check, it also covers limits that have
+no whole number between them. Other conflicts, such as two patterns that never
+match the same text, are not detected.
+
 ## Distinguish definition issues from answer errors
 
 An invalid field key or missing registry adapter is a problem in the designed

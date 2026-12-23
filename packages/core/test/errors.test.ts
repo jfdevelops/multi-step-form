@@ -31,6 +31,30 @@ describe('custom errors', () => {
     expectTypeOf(error.context.scope).toEqualTypeOf<'field'>();
   });
 
+  it('validates context with a function', () => {
+    class ValidationError extends createMultiStepFormError({
+      code: 'validation',
+      scope: 'field',
+    })
+      .defineContext((context: { scope: 'field'; field: string }) => {
+        if (context.field === '') {
+          throw new TypeError('field must not be empty');
+        }
+
+        return context;
+      })
+      .implement(({ context }) => `${context.field} is invalid`) {}
+
+    const error = new ValidationError({ field: 'email' });
+
+    expect(error.message).toBe('email is invalid');
+    expect(error.context).toStrictEqual({ scope: 'field', field: 'email' });
+    expectTypeOf(error.context.scope).toEqualTypeOf<'field'>();
+    expect(() => new ValidationError({ field: '' })).toThrow(
+      'field must not be empty',
+    );
+  });
+
   it('supports custom message rendering', () => {
     const ValidationErrorBase = createMultiStepFormError({
       code: 'validation',

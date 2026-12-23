@@ -28,6 +28,10 @@ values, not metadata. Read the result through `step.isComplete` or
 readiness; otherwise `validateFields` determines it when supplied. With neither,
 the step is complete. Required metadata alone does not establish a navigation gate.
 
+Decide from the values the predicate receives. Updating another step does not run
+it again, so a rule that depends on another step or on application
+state belongs in your navigation check.
+
 Use a schema validator for richer rules when appropriate. Keep readiness
 synchronous; fetch availability or permissions separately and represent their
 resolved status in your application. Recheck server-owned constraints when the

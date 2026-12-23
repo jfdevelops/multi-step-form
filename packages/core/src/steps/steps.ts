@@ -14,10 +14,9 @@ import type {
   AnyValidator,
   DefaultValidator,
   ResolveValidatorOutput,
-  StandardSchemaValidator,
   StepValidateResult,
 } from '@/utils/validator';
-import { allowsStandardValidation } from '@/utils/validator';
+import { getFieldValues, resolveStepCompleteness } from './completeness';
 import {
   inferDefaultValue,
   instantiateFields,
@@ -547,7 +546,6 @@ export function instantiateSteps<
       title,
       description,
       validateFields,
-      isComplete: isCompleteConfig,
       nameTransformCasing = schemaDefaultCasing,
     } = stepValue;
     const stateConfig = (stepValue as { state?: Record<string, unknown> })
@@ -607,23 +605,7 @@ export function instantiateSteps<
       defaultCasing: nameTransformCasing,
       validateFields,
     });
-    const fieldValues = Object.fromEntries(
-      Object.entries(instantiatedFields as Record<string, unknown>).map(
-        ([name, field]) => [
-          name,
-          (field as Record<string, unknown>).defaultValue,
-        ],
-      ),
-    );
-    const isComplete =
-      typeof isCompleteConfig === 'function'
-        ? Boolean(isCompleteConfig(fieldValues as never))
-        : validateFields
-          ? allowsStandardValidation(
-              validateFields as StandardSchemaValidator,
-              fieldValues as never,
-            )
-          : true;
+    const isComplete = resolveStepCompleteness(stepValue, instantiatedFields);
 
     resolvedSteps[stepKey] = {
       ...(resolvedSteps[stepKey] as Record<string, unknown>),
@@ -636,7 +618,7 @@ export function instantiateSteps<
       ...(stateConfig
         ? {
             state: resolveStepState({
-              fields: fieldValues,
+              fields: getFieldValues(instantiatedFields),
               state: stateConfig as Record<string, unknown>,
             }),
           }

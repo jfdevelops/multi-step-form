@@ -10,6 +10,7 @@ editors. They understand nested objects, arrays, records, unions, and dates.
 In this guide you will:
 
 - Traverse and update a nested schema.
+- Simplify a schema and find contradictory limits.
 - Distinguish shape matching from validation.
 - Convert defaults between JSON and runtime values.
 - Display a schema's type and emitted default source.
@@ -40,6 +41,39 @@ paths, not paths into an answer array's individual elements.
 `createSchemaNode(kind, previous)` preserves supported modifiers and compatible
 checks when changing a kind. Use `SCHEMA_KINDS` and `CHECKS_BY_KIND` to populate
 the editor's type and check choices.
+
+## Simplify a schema and find contradictions
+
+```ts
+import {
+  findContradiction, findDiscriminator, normalizeSchema, type SchemaNode,
+} from '@jfdevelops/multi-step-form-builder-core';
+
+const guests: SchemaNode = {
+  kind: 'number',
+  checks: [{ check: 'min', value: 1 }, { check: 'min', value: 4 }, { check: 'max', value: 2 }],
+};
+const simplified = normalizeSchema(guests);
+const conflict = findContradiction(guests);
+```
+
+`normalizeSchema` returns an equivalent tree without checks a stricter one covers,
+repeated enum values, or repeated union options. Here it drops `min` 1. It keeps
+an earlier, looser check when dropping it would lose the check's own `message`, or
+the “Required” message of a text `minLength` of 1. It also moves a nested union's options into the outer union, unless the nested one is
+optional, nullable, or has its own `message`.
+`resolveFieldSchema` and `resolveStepSchema` already return normalized schemas.
+
+`findContradiction` returns a message when no value can meet a node's limits on
+length, number, or date. With an `integer` check, it also returns one when no
+whole number fits between the limits. `undefined` means those limits do not conflict, not that
+some value passes every check. It looks only at the node you pass, so call it from
+`walkSchema` to cover a whole tree.
+
+`findDiscriminator` takes a union node and looks for a property that
+[tells its options apart](../schemas.md#tell-union-options-apart). It returns the
+property's name as `key` and an `options` map from each of its values to the
+matching option, or `undefined` when there is none.
 
 ## Fit a value to a changed shape
 

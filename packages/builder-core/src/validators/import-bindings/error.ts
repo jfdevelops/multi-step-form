@@ -1,23 +1,21 @@
 import { createMultiStepFormError } from '@jfdevelops/multi-step-form-core';
-import { importBindingScope } from './schema.js';
+import type { ImportBindingKind } from './kinds.js';
 
-const importBindingContext = importBindingScope.type({
-  scope: "'importBinding'",
+export interface InvalidImportBindingContext {
+  scope: 'importBinding';
   /** The binding kind that was given. Any value, since an unknown kind is what this error reports. */
-  kind: 'unknown',
+  kind: unknown;
   /** The name the module was to be bound to. */
-  name: 'string',
-  validKinds: 'kind[]',
-});
-
-export type InvalidImportBindingContext = typeof importBindingContext.infer;
+  name: string;
+  validKinds: ImportBindingKind[];
+}
 
 /** Thrown when generated code is asked to import a module with an unknown binding kind. */
 export class InvalidImportBindingError extends createMultiStepFormError({
   code: 'invalidImportBinding',
   scope: 'importBinding',
 })
-  .defineContext(importBindingContext)
+  .defineContext((context: InvalidImportBindingContext) => context)
   .implement(({ context, scope }) => {
     const validKinds = new Intl.ListFormat('en', {
       style: 'long',
