@@ -465,7 +465,7 @@ export class MultiStepFormStepSchema<
   constructor(config: def) {
     super();
 
-    const { steps, nameTransformCasing, storage } = config;
+    const { steps, nameTransformCasing, storage, onEvent } = config;
 
     this.defaultNameTransformationCasing = setCasingType(
       nameTransformCasing,
@@ -483,6 +483,7 @@ export class MultiStepFormStepSchema<
       defaultNameTransformationCasing: this.defaultNameTransformationCasing,
       getValue: () => this.value,
       setValue: (next) => this.handlePostUpdate(next),
+      onEvent,
     });
 
     this.value = this.enrichStepValues(this.value);
@@ -492,6 +493,7 @@ export class MultiStepFormStepSchema<
         DEFAULT_STORAGE_KEY) as StepSchema.inferStorageKey<def>,
       store: storage?.store,
       throwWhenUndefined: storage?.throwWhenUndefined,
+      debug: storage?.debug,
     });
     this.#stepNumbers = Object.keys(this.value).map((key) =>
       Number.parseInt(key.replace('step', '')),

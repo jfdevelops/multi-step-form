@@ -63,7 +63,8 @@ Do not use manual storage writes as a second ongoing answer-update channel.
 Live answers keep a value that loses information as JSON, such as a `File` or a
 `Date` nested in an object, until the instance is recreated or `sync()` reads the
 draft back. Persisted answers must still be serializable: a circular object makes
-the storage write throw.
+the storage write throw. When persistence is disabled for an
+instance, the storage layer skips JSON serialization on update.
 
 ## Construct storage for an adapter
 

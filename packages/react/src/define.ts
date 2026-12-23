@@ -4,7 +4,9 @@ import {
   DEFAULT_STORAGE_KEY,
   InvalidInstanceError,
   NoActiveInstanceError,
+  noopStorage,
   type BaseStorageConfig,
+  bindEventHandler,
   type CasingType,
   type ConfigureOptions,
   createValueOverride,
@@ -17,6 +19,7 @@ import {
   InvalidComponentError,
   type InstanceName,
   mergeStepOverrides,
+  type MultiStepFormStepEvent,
   type MultiStepFormFactoryCreateValueOverrideFn,
   scheduleOverrideResolution,
   type StepConfig,
@@ -43,23 +46,6 @@ import type {
 } from './utils';
 import { getRender } from './render-option';
 import { createElement, type ReactNode } from 'react';
-
-// The factory schema is an API surface, not a persisted form instance. Keeping its
-// store inert prevents it from reading or overwriting the shared default browser key.
-const factorySchemaStorage: Storage = {
-  clear() {},
-  getItem() {
-    return null;
-  },
-  key() {
-    return null;
-  },
-  get length() {
-    return 0;
-  },
-  removeItem() {},
-  setItem() {},
-};
 
 /**
  * The resolved instantiated value shape for a form definition's steps, independent of any
@@ -112,21 +98,6 @@ export type MultiStepFormReactInstanceWithOverridesApplied<
   value extends instantiateReactSteps<def> = instantiateReactSteps<def>,
 > = Omit<MultiStepFormReactInstance<def, value>, 'withOverrides'>;
 
-function createNoopStorage(): Storage {
-  return {
-    length: 0,
-    clear() {},
-    getItem() {
-      return null;
-    },
-    key() {
-      return null;
-    },
-    removeItem() {},
-    setItem() {},
-  };
-}
-
 function attachInstance<
   const def extends DefineConfig,
   TInstance extends string = string,
@@ -140,6 +111,7 @@ function attachInstance<
     instanceName: TInstance;
     onRebuild: (next: MultiStepFormReactInstance<def>) => void;
     overridesApplied?: boolean;
+    onEvent?: (event: MultiStepFormStepEvent) => void;
   },
 ): MultiStepFormReactInstance<def> {
   const {
@@ -150,6 +122,7 @@ function attachInstance<
     instanceName,
     onRebuild,
     overridesApplied: initialOverridesApplied = false,
+    onEvent,
   } = options;
   let overridesApplied = initialOverridesApplied;
 
@@ -175,6 +148,7 @@ function attachInstance<
           nameTransformCasing,
           storage: storageConfig,
           formLibrary,
+          onEvent,
         } as never),
         {
           rawSteps: mergedSteps,
@@ -184,6 +158,7 @@ function attachInstance<
           instanceName,
           onRebuild,
           overridesApplied: true,
+          onEvent,
         },
       );
 
@@ -224,7 +199,7 @@ function resolveStorageConfig<
   if (!shouldPersist) {
     return {
       key: `__memory__:${instanceName}`,
-      store: createNoopStorage(),
+      store: noopStorage,
     };
   }
 
@@ -244,6 +219,7 @@ function resolveStorageConfig<
     key: key ?? DEFAULT_STORAGE_KEY,
     store: storage!.store,
     throwWhenUndefined: storage!.throwWhenUndefined,
+    debug: storage!.debug,
   };
 }
 
@@ -567,7 +543,9 @@ function createReactFactory<
     formLibrary,
     storage: {
       key: DEFAULT_STORAGE_KEY,
-      store: factorySchemaStorage,
+      // The factory schema is an API surface, not a persisted form instance. Keeping its
+      // store inert prevents it from reading or overwriting the shared default browser key.
+      store: noopStorage,
     },
   } as never);
   let activeInstance: InstanceName<TInstances> | undefined;
@@ -588,6 +566,7 @@ function createReactFactory<
       declaredInstances as TInstances,
       configureOptions,
     );
+    const onEvent = bindEventHandler(configureOptions.onEvent, instanceName);
     const instance = attachInstance<
       DefineReactConfig<TSteps, TCasing, TFormLibrary>,
       InstanceName<TInstances>
@@ -603,6 +582,7 @@ function createReactFactory<
         nameTransformCasing,
         formLibrary,
         storage: storageConfig,
+        onEvent,
       } as never),
       {
         rawSteps: configuredSteps as DefineReactConfig<
@@ -615,6 +595,7 @@ function createReactFactory<
         formLibrary,
         instanceName,
         onRebuild: (next) => setActive(instanceName, next),
+        onEvent,
       },
     );
 

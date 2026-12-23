@@ -12,6 +12,11 @@ export interface BaseStorageConfig<TKey extends string> {
   * @default false
   */
   throwWhenUndefined?: boolean;
+  /**
+  * Logs a warning when no storage is available and values are only kept in memory
+  * @default false
+  */
+  debug?: boolean;
 }
 export type StorageConfig<
 TData,
@@ -21,10 +26,29 @@ TKey extends string
 };
 
 const WINDOW_UNDEFINED_MESSAGE =
-'"window" in undefined. No storage is available';
+'"window" is undefined. No storage is available';
 const LOCAL_STORAGE_UNAVAILABLE_MESSAGE =
 '"localStorage" is unavailable. Values are only kept in memory';
 export const DEFAULT_STORAGE_KEY = 'MultiStepForm';
+
+/**
+* The store of a form that only lives in memory. It holds nothing, so
+* {@linkcode MultiStepFormStorage} never serializes values for it.
+*
+* @internal
+*/
+export const noopStorage: Storage = {
+  length: 0,
+  clear() {},
+  getItem() {
+    return null;
+  },
+  key() {
+    return null;
+  },
+  removeItem() {},
+  setItem() {},
+};
 
 /**
 * Browsers throw when `localStorage` is read while site data is blocked, and some
@@ -117,9 +141,10 @@ key extends string = DefaultStorageKey
   private hasWarnedAboutWrite = false;
 
   constructor(config: StorageConfig<data, key>) {
-    const { key, data, store, throwWhenUndefined = false } = config;
+    const { key, data, store, throwWhenUndefined = false, debug = false } = config;
 
     this.log = new MultiStepFormLogger({
+      debug,
       prefix: DEFAULT_STORAGE_KEY,
     });
     this.key = key;
@@ -129,11 +154,6 @@ key extends string = DefaultStorageKey
     if (store) {
       this.store = store;
       this.shouldRunActions = true;
-
-      if (typeof window === 'undefined') {
-        // this.shouldRunActions = false;
-        this.log.warn(WINDOW_UNDEFINED_MESSAGE);
-      }
     } else if (typeof window !== 'undefined') {
       const localStorage = getLocalStorage();
 
@@ -258,7 +278,9 @@ key extends string = DefaultStorageKey
   add(value: Updater<data>) {
     this.throwOnEmptyStore();
 
-    if (!this.shouldRunActions) {
+    // Serializing for a store that keeps nothing is wasted work, and would throw for values
+    // JSON can't represent.
+    if (!this.shouldRunActions || this.store === noopStorage) {
       return;
     }
 

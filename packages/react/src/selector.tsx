@@ -84,7 +84,6 @@ export namespace selector {
           debug: true,
           prefix: (defaultValue) => {
             const defaultPrefix = `${defaultValue}-Selector`;
-            console.log(prefix);
 
             // If no prefix is provided, use default
             if (!prefix) {
@@ -126,8 +125,9 @@ export namespace selector {
       const selected = useSelector(selector, logger, debugOptions);
 
       logger?.info(
-        debugOptions?.onRender?.(selected) ??
-        `Rendering with selected: ${JSON.stringify(selected)}`
+        () =>
+          debugOptions?.onRender?.(selected) ??
+          `Rendering with selected: ${JSON.stringify(selected)}`
       );
 
       if (children) {

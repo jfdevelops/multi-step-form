@@ -54,7 +54,7 @@ in text is a discovery check, not evidence that its behavior has been explained.
 
 The utility guides cover value/path extraction, step parsing, helper context,
 update/reset factories, labels, dates, resolution, storage, lifecycle, structured
-errors, logging, invariants, callable composition, React scheduling, schema
+errors, events, logging, invariants, callable composition, React scheduling, schema
 traversal, editor models, adapter compilation, and expression/import emission.
 
 ## Generate and check

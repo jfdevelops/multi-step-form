@@ -4,6 +4,7 @@ export * from './conditions.js';
 export * from './update.js';
 export * from './field-function.js';
 export * from './reset.js';
+export * from './events.js';
 export {
   InvalidInstanceError,
   type InvalidInstanceContext,

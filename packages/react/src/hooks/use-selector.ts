@@ -177,6 +177,7 @@ export type DebugOptions<TSelected> = {
 
 export type UseSelectorOptions<steps extends instantiateSteps, selected> = {
   selectorFn: SelectorFn<steps, selected>;
+  /** @deprecated The logger is becoming internal. Use `<Selector debug />` to inspect a selector. */
   logger?: MultiStepFormLogger;
   debugOptions?: DebugOptions<selected>;
 };
@@ -235,7 +236,8 @@ export function createUseSelector<steps extends instantiateSteps>(
         snapshotCacheRef.current = { value: newValue };
 
         logger?.info(
-          debugOptions?.onInitialValue?.(newValue) ??
+          () =>
+            debugOptions?.onInitialValue?.(newValue) ??
             `Initial value: ${JSON.stringify(newValue)}`
         );
 
@@ -273,7 +275,8 @@ export function createUseSelector<steps extends instantiateSteps>(
         snapshotCacheRef.current = { value: newValue };
 
         logger?.info(
-          debugOptions?.onValueChanged?.(oldValue, newValue) ??
+          () =>
+            debugOptions?.onValueChanged?.(oldValue, newValue) ??
             `Value changed: ${JSON.stringify(oldValue)} -> ${JSON.stringify(
               newValue
             )}`
@@ -284,7 +287,8 @@ export function createUseSelector<steps extends instantiateSteps>(
 
       // Return the cached value to maintain stable reference when value hasn't changed
       logger?.info(
-        debugOptions?.onValueUnchanged?.(newValue) ??
+        () =>
+          debugOptions?.onValueUnchanged?.(newValue) ??
           `Value unchanged: ${JSON.stringify(newValue)}`
       );
 

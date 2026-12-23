@@ -1,4 +1,12 @@
 type LogLevel = 'info' | 'warn' | 'error';
+/** A function is only called when the message is logged. */
+type LogMessage = string | (() => string);
+
+/**
+ * @deprecated The logger is becoming internal and will be removed from the public API in the
+ * next major version. Use `onEvent` in `.configure()` to observe a form, and your own logger
+ * for application messages.
+ */
 export type MultiStepFormLoggerOptions = {
   debug?: boolean;
   prefix?: string | ((prefix: typeof DEFAULT_LOGGER_PREFIX) => string);
@@ -34,7 +42,18 @@ type ErrorLogOptions = BaseLogOptions & {
   throw?: boolean;
 };
 
+/**
+ * @deprecated The logger is becoming internal and will be removed from the public API in the
+ * next major version. Use `onEvent` in `.configure()` to observe a form, and your own logger
+ * for application messages.
+ */
 export const DEFAULT_LOGGER_PREFIX = 'MultiStepFormSchema';
+
+/**
+ * @deprecated The logger is becoming internal and will be removed from the public API in the
+ * next major version. Use `onEvent` in `.configure()` to observe a form, and your own logger
+ * for application messages.
+ */
 export class MultiStepFormLogger {
   private readonly debug: boolean;
   private readonly prefix: string = DEFAULT_LOGGER_PREFIX;
@@ -86,7 +105,7 @@ export class MultiStepFormLogger {
       return this.wrapValue(wrapWith ?? '[]', value);
     }
 
-    const { delimiter } = options;
+    const { delimiter = '-' } = options;
 
     if (action === 'append') {
       return `${this.wrapValue(
@@ -111,9 +130,22 @@ export class MultiStepFormLogger {
     return this.prefix;
   }
 
+  private resolveMessage(message: LogMessage) {
+    if (typeof message === 'string') {
+      return message;
+    }
+
+    try {
+      return message();
+    } catch (error) {
+      // Values such as a `BigInt` can't be serialized, and logging must not break the caller.
+      return `Unable to create the log message: ${String(error)}`;
+    }
+  }
+
   private formatMessage(
     level: LogLevel,
-    message: string,
+    message: LogMessage,
     options?: BaseLogOptions
   ) {
     const {
@@ -126,7 +158,7 @@ export class MultiStepFormLogger {
       logLevelOptions?.wrapWith ?? '[]',
       (logLevelOptions?.level ?? level).toUpperCase()
     );
-    const formattedMessage = `${formattedPrefix} ${formattedLogLevel} ${message}`;
+    const formattedMessage = `${formattedPrefix} ${formattedLogLevel} ${this.resolveMessage(message)}`;
 
     if (includeTimestamp) {
       const timestamp = new Date().toISOString();
@@ -137,7 +169,7 @@ export class MultiStepFormLogger {
     return formattedMessage;
   }
 
-  info(message: string, options?: BaseLogOptions) {
+  info(message: LogMessage, options?: BaseLogOptions) {
     if (!this.debug) {
       return;
     }
@@ -145,7 +177,7 @@ export class MultiStepFormLogger {
     console.info(this.formatMessage('info', message, options));
   }
 
-  warn(message: string, options?: BaseLogOptions) {
+  warn(message: LogMessage, options?: BaseLogOptions) {
     if (!this.debug) {
       return;
     }
@@ -153,9 +185,9 @@ export class MultiStepFormLogger {
     console.warn(this.formatMessage('warn', message, options));
   }
 
-  error(message: string, options?: BaseLogOptions): void;
-  error(message: string, options?: ErrorLogOptions): never;
-  error(message: string, options?: ErrorLogOptions) {
+  error(message: LogMessage, options?: BaseLogOptions): void;
+  error(message: LogMessage, options?: ErrorLogOptions): never;
+  error(message: LogMessage, options?: ErrorLogOptions) {
     if (!this.debug) {
       return;
     }
