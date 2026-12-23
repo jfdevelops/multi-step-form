@@ -31,6 +31,7 @@ import type {
   FormLibraryValues,
 } from './form-library';
 import { createUseSelector, deepEqual } from './hooks/use-selector';
+import { getRender, type RenderOption } from './render-option';
 import { selector } from './selector';
 import {
   type HookRunner,
@@ -40,7 +41,7 @@ import {
   type StepSpecificCreateHookFn,
 } from './steps';
 import {
-  type CreateComponent,
+  type CreateComponentConfig,
   type CreatedMultiStepFormComponent,
   getValidatedCustomInputHooks,
   resolvedCtxCreator,
@@ -65,17 +66,11 @@ export interface CreateComponentFn<
         value,
         [targetStep],
         true
-      > & {
-        render: CreateComponent<
-          StepSpecificComponent.instanceInput<
-            def,
-            value,
-            [targetStep],
-            true
-          >,
-          props
-        >;
-      },
+      > &
+      CreateComponentConfig<
+        StepSpecificComponent.instanceInput<def, value, [targetStep], true>,
+        props
+      >,
   ): CreatedMultiStepFormComponent<props>;
 
   <
@@ -87,11 +82,10 @@ export interface CreateComponentFn<
   >(
     config: HelperFn.BaseOptions<value, chosenSteps> & {
       formLibrary?: false;
-      render: CreateComponent<
+    } & CreateComponentConfig<
         StepSpecificComponent.instanceInput<def, value, chosenSteps>,
         props
-      >;
-    },
+      >,
   ): CreatedMultiStepFormComponent<props>;
 
   forField: ForField.createComponentFn<def, value>;
@@ -783,8 +777,8 @@ export class MultiStepFormStepSchema<
         ctxData,
         debug,
         formLibrary: formLibraryEnabled = config.formLibrary !== undefined,
-        render,
       } = componentConfig;
+      const render = getRender(componentConfig);
 
       InvalidComponentError.invariant(typeof render === 'function', {
         reason: 'The "render" property must be a function',
@@ -829,9 +823,10 @@ export class MultiStepFormStepSchema<
         },
       );
 
-      const { field: configuredField, fields, render } = fieldConfig as typeof fieldConfig & {
+      const { field: configuredField, fields } = fieldConfig as typeof fieldConfig & {
         fields?: readonly targetField[];
       };
+      const render = getRender(fieldConfig);
 
       InvalidComponentError.invariant(typeof render === 'function', {
         reason: 'The "render" property must be a function',
@@ -923,13 +918,15 @@ export class MultiStepFormStepSchema<
       conditions?: import('@jfdevelops/multi-step-form-core').ConditionExpression<unknown>;
     };
 
-    return ((hookConfig: {
-      function: string | HookFunction;
-      render: (
-        input: Record<string, unknown> & { run: HookRunner<HookFunction> },
-        props: unknown,
-      ) => unknown;
-    }) => {
+    return ((
+      hookConfig: { function: string | HookFunction } & RenderOption<
+        (
+          input: Record<string, unknown> & { run: HookRunner<HookFunction> },
+          props: unknown,
+        ) => unknown
+      >,
+    ) => {
+      const renderHook = getRender(hookConfig);
       const HookInput = this.createStepSpecificComponentFactory(
         targetStep,
         config,
@@ -953,7 +950,7 @@ export class MultiStepFormStepSchema<
             });
           };
 
-          const result = hookConfig.render(
+          const result = renderHook(
             { ...input, run } as never,
             props,
           );
@@ -1013,11 +1010,10 @@ export class MultiStepFormStepSchema<
   >(
     componentConfig: HelperFn.BaseOptions<value, chosenSteps> & {
       formLibrary?: boolean;
-      render: CreateComponent<
+    } & CreateComponentConfig<
         StepSpecificComponent.instanceInput<def, value, chosenSteps>,
         props
-      >;
-    },
+      >,
   ) {
     InvalidComponentError.invariant(
       typeof componentConfig === 'object' && componentConfig !== null,
@@ -1029,7 +1025,8 @@ export class MultiStepFormStepSchema<
       },
     );
 
-    const { render, ...options } = componentConfig;
+    const { render: _render, Render: _Render, ...options } = componentConfig;
+    const render = getRender(componentConfig);
 
     InvalidComponentError.invariant(typeof render === 'function', {
       reason: 'The "render" property must be a function',

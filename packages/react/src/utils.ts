@@ -10,6 +10,7 @@ import {
 } from '@jfdevelops/multi-step-form-core';
 import type { StepSchema } from '@jfdevelops/multi-step-form-core/_internals';
 import type { ReactNode } from 'react';
+import type { RenderOption } from './render-option';
 export function resolvedCtxCreator<
   def extends StepSchema.Config,
   value extends instantiateSteps<def>,
@@ -98,9 +99,9 @@ export type CreateComponent<TInput, TProps> = CreateFunction<
   [input: TInput, props: TProps],
   ReactNode
 >;
-export type CreateComponentConfig<TInput, TProps> = {
-  render: CreateComponent<TInput, TProps>;
-};
+export type CreateComponentConfig<TInput, TProps> = RenderOption<
+  CreateComponent<TInput, TProps>
+>;
 export type CreateComponentCallback<
   value extends instantiateSteps,
   chosenSteps extends HelperFnChosenSteps.main<value, StepNumbers<value>>,

@@ -302,15 +302,12 @@ export namespace ForField {
 
     /** Selectable among every field on the step, chosen per render via a `field` prop. */
     <targetStep extends StepNumbers<value>, customProps extends object = {}>(
-      config: Omit<
-        StepSpecificComponent.selectableFieldConfig<
-          def,
-          value,
-          targetStep,
-          getDeepFields<value, targetStep>,
-          customProps
-        >,
-        'fields'
+      config: StepSpecificComponent.selectableFieldConfig<
+        def,
+        value,
+        targetStep,
+        getDeepFields<value, targetStep>,
+        customProps
       > & { fields?: undefined; step: targetStep },
     ): selectableComponent<
       def,
@@ -386,15 +383,12 @@ export namespace ForField {
 
     /** Selectable among every field on the step, chosen per render via a `field` prop. */
     <customProps extends object = {}>(
-      config: Omit<
-        StepSpecificComponent.selectableFieldConfig<
-          def,
-          value,
-          targetStep,
-          getDeepFields<value, targetStep>,
-          customProps
-        >,
-        'fields'
+      config: StepSpecificComponent.selectableFieldConfig<
+        def,
+        value,
+        targetStep,
+        getDeepFields<value, targetStep>,
+        customProps
       > & { fields?: undefined },
     ): selectableComponent<
       def,
