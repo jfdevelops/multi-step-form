@@ -1,5 +1,18 @@
 # @jfdevelops/react-multi-step-form-tanstack
 
+## 1.0.2
+
+### Patch Changes
+
+- Updated dependencies [74581ca]
+- Updated dependencies [74581ca]
+- Updated dependencies [2ecddfa]
+- Updated dependencies [8092077]
+- Updated dependencies [d28977a]
+- Updated dependencies [d28977a]
+- Updated dependencies [74581ca]
+  - @jfdevelops/react-multi-step-form@1.2.0
+
 ## 1.0.1
 
 ### Patch Changes
