@@ -136,6 +136,16 @@ jobs:
       - name: Build example
         run: pnpm --filter=react-basic build
 
+      # The adapter resolves React through its package exports, so it runs after that build.
+      - name: Typecheck, test & build (TanStack adapter)
+        env:
+          CI: true
+        run: |
+          pnpm --filter=@jfdevelops/react-multi-step-form-tanstack typecheck
+          pnpm --filter=@jfdevelops/react-multi-step-form-tanstack test
+          pnpm --filter=@jfdevelops/react-multi-step-form-tanstack build
+          pnpm --filter=react-tanstack-form-example build
+
   # ------------------------------------------------------------------
   # JOB 3: Form builder packages (Downloads Core, then Runs)
   # ------------------------------------------------------------------
