@@ -1,5 +1,28 @@
 # @jfdevelops/multi-step-form-core
 
+## 1.2.0
+
+### Minor Changes
+
+- 74581ca: Accept a plain function as the `validator` of `createHelperFn` and as a step's `validateFields`. It returns the validated value and throws when the input is invalid.
+
+  Helper callbacks now receive the validator's output as `data`, as its type already said. Before, they received the unvalidated input, so a schema's transformations were lost. The argument a helper takes is now typed from the validator's input, so calls that pass the wrong type are reported by TypeScript.
+
+  `ctxData` now also applies to helpers without a validator.
+
+- 74581ca: Let `update` and `reset` in helper functions target every step by name, such as `update.step2(...)` in a `step1` helper. `reset({ targetStep })` in a helper no longer throws.
+
+  In a React step component, `reset({ targetStep: 'step2' })` now resets that step. Before, it reset the component's own step. Resetting selected fields also notifies subscribers once instead of twice.
+
+### Patch Changes
+
+- d28977a: Load saved answers correctly after a form definition changes. Steps added since the answers were saved are no longer missing, and removed steps no longer come back. Saved step `state` is also kept when a lazy step loads.
+
+  Only field values and step `state` are restored from storage. Titles and other step settings now always come from the definition, so a title changed at runtime with `update` is no longer kept after a reload.
+
+- d28977a: Keep forms working when `localStorage` is missing, blocked or full. Defining a form no longer throws, and answers stay in memory. A rejected write logs one console warning. Set `throwWhenUndefined` to throw an `InvalidStorageError` when storage is missing or blocked.
+- 74581ca: Fix `update` types: a returned literal such as `'camel'` no longer needs `as const`, and a configured `label` can be updated to any text.
+
 ## 1.1.0
 
 ### Minor Changes

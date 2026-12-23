@@ -1,5 +1,16 @@
 # @jfdevelops/multi-step-form-builder-core
 
+## 1.1.1
+
+### Patch Changes
+
+- Updated dependencies [74581ca]
+- Updated dependencies [74581ca]
+- Updated dependencies [d28977a]
+- Updated dependencies [d28977a]
+- Updated dependencies [74581ca]
+  - @jfdevelops/multi-step-form-core@1.2.0
+
 ## 1.1.0
 
 ### Minor Changes

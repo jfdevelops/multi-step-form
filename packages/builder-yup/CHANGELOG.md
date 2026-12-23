@@ -1,5 +1,11 @@
 # @jfdevelops/multi-step-form-builder-yup
 
+## 1.0.2
+
+### Patch Changes
+
+- @jfdevelops/multi-step-form-builder-core@1.1.1
+
 ## 1.0.1
 
 ### Patch Changes

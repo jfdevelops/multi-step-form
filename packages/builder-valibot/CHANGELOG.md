@@ -1,5 +1,11 @@
 # @jfdevelops/multi-step-form-builder-valibot
 
+## 1.1.1
+
+### Patch Changes
+
+- @jfdevelops/multi-step-form-builder-core@1.1.1
+
 ## 1.1.0
 
 ### Minor Changes
