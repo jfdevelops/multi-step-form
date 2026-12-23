@@ -150,10 +150,44 @@ export function validateStandardSchema<Schema extends StandardSchemaValidator>(
   }
 }
 
-export function allowsStandardValidation<
-  Schema extends StandardSchemaValidator,
->(schema: Schema, input: StandardSchemaV1.InferInput<Schema>) {
-  return validateStandardSchema(schema, input).success;
+function isStandardSchema(
+  validator: AnyValidator,
+): validator is AnyStandardSchemaValidator {
+  // Some libraries, such as ArkType, use callable schemas.
+  return '~standard' in validator;
+}
+
+/** Validates without throwing. A plain function reports invalid input by throwing. */
+export function validateInput(
+  validator: AnyValidator,
+  input: unknown,
+): StepValidateResult<unknown> {
+  if (isStandardSchema(validator)) {
+    return validateStandardSchema(validator, input);
+  }
+
+  try {
+    return { success: true, value: validator(input) };
+  } catch (error) {
+    return {
+      success: false,
+      issues: [
+        {
+          message: error instanceof Error ? error.message : 'Validation failed',
+        },
+      ],
+    };
+  }
+}
+
+/** Returns the validated input, or throws when it is invalid. */
+export function runValidation(
+  validator: AnyValidator,
+  input: unknown,
+): unknown {
+  return isStandardSchema(validator)
+    ? runStandardValidation(validator, input)
+    : validator(input);
 }
 
 export function runStandardValidation<Schema extends StandardSchemaValidator>(

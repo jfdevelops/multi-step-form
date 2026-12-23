@@ -68,20 +68,10 @@ export namespace ResetFn {
       // every optional object-notation key would turn unselected helpers into never.
       StepSpecificHelperFn<value, chosenSteps>
     : never;
-  type HelperFnMap<
-    value extends instantiateSteps,
-    chosenSteps extends HelperFnChosenSteps.main<value, StepNumbers<value>>
-  > = {
-    all: createHelperFnForAllSteps<value, chosenSteps>;
-    tuple: createHelperFnForTupleSteps<value, chosenSteps>;
-    object: createHelperFnForObjectSteps<value, chosenSteps>;
-  };
   export type HelperFn<
     value extends instantiateSteps,
     chosenSteps extends HelperFnChosenSteps.main<value, StepNumbers<value>>
   > = general<value> &
-    HelperFnMap<value, chosenSteps>[HelperFnChosenSteps.resolveType<
-      value,
-      chosenSteps
-    >];
+    // The chosen steps only narrow `ctx`. Every step can be targeted, as with `targetStep`.
+    StepSpecificHelperFn<value, chosenSteps | 'all'>;
 }

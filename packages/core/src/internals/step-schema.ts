@@ -42,9 +42,9 @@ import {
 } from '@/utils/helpers';
 import { path } from '@/utils/path';
 import {
-  runStandardValidation,
-  validateStandardSchema,
-  type StandardSchemaValidator,
+  runValidation,
+  validateInput,
+  type AnyValidator,
 } from '@/utils/validator';
 
 function verifyUpdate<def, paths extends DeepKeys<def>>(options: {
@@ -722,130 +722,50 @@ export class MultiStepFormStepSchemaInternal<
     this.createStepResetterFnImpl(options);
   }
 
+  private assertChosenSteps(chosenSteps: unknown, operation: string) {
+    const steps = Object.keys(this.value);
+
+    if (!HelperFnChosenSteps.isValid(chosenSteps, steps)) {
+      throw new TypeError(
+        `[${operation}]: ${HelperFnChosenSteps.createCatchAllMessage(steps)}`,
+      );
+    }
+  }
+
   createHelperFnInputUpdate<
     chosenSteps extends HelperFnChosenSteps.main<value, StepNumbers<value>>
   >(chosenSteps: chosenSteps) {
-    const match = HelperFnChosenSteps.match({
-      meta: {
-        value: this.value,
-      },
-      validValues: ({ meta }) => Object.keys(meta.value),
-      all: ({ meta }) => {
-        const stepSpecificUpdateFn = typedObjectKeys(meta.value).reduce(
-          (acc, key) => {
-            (acc as any)[key] = this.createStepUpdaterFn(key as never);
+    this.assertChosenSteps(chosenSteps, 'update');
 
-            return acc;
-          },
-          {} as UpdateFn.createHelperFnForAllSteps<value, chosenSteps>
-        );
-        const update = Object.assign(
-          this.update.bind(this),
-          stepSpecificUpdateFn
-        ) as UpdateFn.HelperFn<value, chosenSteps>;
+    const stepFunctions = Object.fromEntries(
+      typedObjectKeys(this.value).map((step) => [
+        step,
+        this.createStepUpdaterFn(step as never),
+      ]),
+    );
 
-        return update;
-      },
-      object: ({ chosenSteps }) => {
-        const stepSpecificUpdateFn = Object.keys(chosenSteps).reduce(
-          (acc, key) => {
-            (acc as any)[key] = this.createStepUpdaterFn(key as never);
-
-            return acc;
-          },
-          {} as UpdateFn.createHelperFnForObjectSteps<value, chosenSteps>
-        );
-        const update = Object.assign(
-          this.update.bind(this),
-          stepSpecificUpdateFn
-        ) as UpdateFn.HelperFn<value, chosenSteps>;
-
-        return update;
-      },
-      tuple: () => {
-        const stepSpecificUpdateFn = (
-          chosenSteps as HelperFnChosenSteps.tupleNotation<StepNumbers<value>>
-        ).reduce((acc, step) => {
-          (acc as any)[step] = this.createStepUpdaterFn(step);
-
-          return acc;
-        }, {} as UpdateFn.createHelperFnForTupleSteps<value, chosenSteps>);
-        const update = Object.assign(
-          this.update.bind(this),
-          stepSpecificUpdateFn
-        ) as UpdateFn.HelperFn<value, chosenSteps>;
-
-        return update;
-      },
-      default: ({ errorMessage }) => {
-        throw new TypeError(`[update]: ${errorMessage}`);
-      },
-    });
-
-    return match<value, chosenSteps>(chosenSteps);
+    return Object.assign(
+      this.update.bind(this),
+      stepFunctions,
+    ) as unknown as UpdateFn.HelperFn<value, chosenSteps>;
   }
 
   createHelperFnInputReset<
     chosenSteps extends HelperFnChosenSteps.main<value, StepNumbers<value>>
   >(chosenSteps: chosenSteps) {
-    const match = HelperFnChosenSteps.match({
-      meta: {
-        value: this.value,
-      },
-      validValues: ({ meta }) => Object.keys(meta.value),
-      all: () => {
-        const stepSpecificUpdateFn = typedObjectKeys(this.value).reduce(
-          (acc, key) => {
-            (acc as any)[key] = this.createStepResetterFn(key as never);
+    this.assertChosenSteps(chosenSteps, 'reset');
 
-            return acc;
-          },
-          {} as ResetFn.createHelperFnForAllSteps<value, chosenSteps>
-        );
-        const reset = Object.assign(
-          this.reset,
-          stepSpecificUpdateFn
-        ) as ResetFn.HelperFn<value, chosenSteps>;
+    const stepFunctions = Object.fromEntries(
+      typedObjectKeys(this.value).map((step) => [
+        step,
+        this.createStepResetterFn(step as never),
+      ]),
+    );
 
-        return reset;
-      },
-      tuple: () => {
-        const stepSpecificUpdateFn = (
-          chosenSteps as HelperFnChosenSteps.tupleNotation<StepNumbers<value>>
-        ).reduce((acc, step) => {
-          (acc as any)[step] = this.createStepResetterFn(step as never);
-
-          return acc;
-        }, {} as ResetFn.createHelperFnForTupleSteps<value, chosenSteps>);
-        const reset = Object.assign(
-          this.reset,
-          stepSpecificUpdateFn
-        ) as ResetFn.HelperFn<value, chosenSteps>;
-
-        return reset;
-      },
-      object: ({ chosenSteps }) => {
-        const stepSpecificUpdateFn = Object.keys(chosenSteps).reduce(
-          (acc, key) => {
-            (acc as any)[key] = this.createStepResetterFn(key as never);
-
-            return acc;
-          },
-          {} as ResetFn.createHelperFnForObjectSteps<value, chosenSteps>
-        );
-        const reset = Object.assign(
-          this.reset,
-          stepSpecificUpdateFn
-        ) as ResetFn.HelperFn<value, chosenSteps>;
-
-        return reset;
-      },
-      default: ({ errorMessage }) => {
-        throw new TypeError(`[reset]: ${errorMessage}`);
-      },
-    });
-
-    return match<value, chosenSteps>(chosenSteps);
+    return Object.assign(
+      this.reset.bind(this),
+      stepFunctions,
+    ) as unknown as ResetFn.HelperFn<value, chosenSteps>;
   }
 
   private resolveStepIsComplete<targetStep extends StepNumbers<value>>(
@@ -884,9 +804,9 @@ export class MultiStepFormStepSchemaInternal<
     return () => {
       const original = (this.#originalValue as Record<string, unknown>)[
         targetStep as string
-      ] as { validateFields: StandardSchemaValidator };
+      ] as { validateFields: AnyValidator };
 
-      return validateStandardSchema(
+      return validateInput(
         original.validateFields,
         this.getFieldValues(this.value[targetStep]),
       );
@@ -964,9 +884,9 @@ export class MultiStepFormStepSchemaInternal<
               },
             );
 
-            runStandardValidation(
-              optionsOrFunction.validator as StandardSchemaValidator,
-              input.data
+            const data = runValidation(
+              optionsOrFunction.validator as AnyValidator,
+              input.data,
             );
 
             if (optionsOrFunction.ctxData) {
@@ -1048,7 +968,7 @@ export class MultiStepFormStepSchemaInternal<
             return fn({
               ctx: ctx as never,
               ...functions,
-              ...input,
+              data,
             } as never);
           }
 

@@ -17,19 +17,42 @@ export namespace UpdateFn {
     | HelperFnChosenSteps.tupleNotation<DeepKeys<TCurrentStep>>
     | path.generateObjectConfig<TCurrentStep>;
 
+  /** A label's type is its configured text, but an update can set any text. */
+  type relaxedField<TField> = {
+    [key in keyof TField]: key extends 'label' ? string : Relaxed<TField[key]>;
+  };
+  type relaxedStep<TCurrentStep extends AnySteps> = {
+    [key in keyof TCurrentStep]: key extends 'fields'
+      ? {
+          [field in keyof TCurrentStep[key]]: relaxedField<
+            TCurrentStep[key][field]
+          >;
+        }
+      : Relaxed<TCurrentStep[key]>;
+  };
+  /**
+   * Resolves to `never`, so it doesn't change what an updater may return. While `TFields` is
+   * still being inferred its constraint is `string`, which stops TypeScript from widening a
+   * returned literal such as `'camel'` to `string`.
+   */
+  type preserveLiteral<TFields> = {
+    resolved: never;
+    pending: string;
+  }[[TFields] extends [never] ? 'pending' : 'resolved'];
+
   type resolveAllPropertyPath<
     TCurrentStep extends AnySteps,
     TField extends chosenFields<TCurrentStep>
   > = TField extends HelperFnChosenSteps.defaultStringOption
-    ? Relaxed<TCurrentStep>
+    ? relaxedStep<TCurrentStep>
     : never;
   type resolveTuplePropertyPath<
     TCurrentStep extends AnySteps,
     TField extends chosenFields<TCurrentStep>,
     TDeepKeys extends DeepKeys<TCurrentStep> = DeepKeys<TCurrentStep>
   > = TField extends HelperFnChosenSteps.tupleNotation<TDeepKeys>
-    ? TField[number] extends DeepKeys<Relaxed<TCurrentStep>>
-      ? path.pickBy<Relaxed<TCurrentStep>, TField[number]>
+    ? TField[number] extends DeepKeys<relaxedStep<TCurrentStep>>
+      ? path.pickBy<relaxedStep<TCurrentStep>, TField[number]>
       : never
     : never;
   type resolveObjectPropertyPath<
@@ -38,8 +61,8 @@ export namespace UpdateFn {
     TDeepKeys extends DeepKeys<TCurrentStep> = DeepKeys<TCurrentStep>
   > = TField extends path.generateObjectConfig<TField>
     ? path.objectToPath<TField> extends TDeepKeys
-      ? path.objectToPath<TField> extends DeepKeys<Relaxed<TCurrentStep>>
-        ? path.pickBy<Relaxed<TCurrentStep>, path.objectToPath<TField>>
+      ? path.objectToPath<TField> extends DeepKeys<relaxedStep<TCurrentStep>>
+        ? path.pickBy<relaxedStep<TCurrentStep>, path.objectToPath<TField>>
         : never
       : never
     : never;
@@ -223,7 +246,7 @@ export namespace UpdateFn {
         >,
         updateMode,
         additionalUpdaterData
-      >
+      > | preserveLiteral<fields>
     >;
   }
 
@@ -251,7 +274,7 @@ export namespace UpdateFn {
           resolvedFieldValue<value, targetStep, field, TCurrentStep>,
           TMode,
           updaterData
-        >
+        > | preserveLiteral<field>
       >;
     };
   export type general<value extends instantiateSteps> = <
@@ -322,20 +345,10 @@ export namespace UpdateFn {
       // every optional object-notation key would turn unselected helpers into never.
       StepSpecificHelperFn<value, chosenSteps>
     : never;
-  type HelperFnMap<
-    value extends instantiateSteps,
-    chosenSteps extends HelperFnChosenSteps.main<value, StepNumbers<value>>
-  > = {
-    all: createHelperFnForAllSteps<value, chosenSteps>;
-    tuple: createHelperFnForTupleSteps<value, chosenSteps>;
-    object: createHelperFnForObjectSteps<value, chosenSteps>;
-  };
   export type HelperFn<
     value extends instantiateSteps,
     chosenSteps extends HelperFnChosenSteps.main<value, StepNumbers<value>>
   > = general<value> &
-    HelperFnMap<value, chosenSteps>[HelperFnChosenSteps.resolveType<
-      value,
-      chosenSteps
-    >];
+    // The chosen steps only narrow `ctx`. Every step can be targeted, as with `targetStep`.
+    StepSpecificHelperFn<value, chosenSteps | 'all'>;
 }
