@@ -71,6 +71,29 @@ update: { updateStorage: (instance) => instance === 'client' }
 Both storage allocation and this gate must allow persistence. It does not turn
 storage on for an instance that was excluded from allocation.
 
+## Change a form that has saved answers
+
+You can add, remove, or rename steps and fields while readers still have saved
+drafts. When an instance is created, the current definition supplies the steps,
+titles, labels, and other field settings. Storage supplies only each field's
+answer and any [step state](step-state.md) you set yourself. State computed from
+answers is computed again.
+
+| Change | Result for a saved draft |
+| --- | --- |
+| Add a step or field | It starts with its default value |
+| Remove a step or field | Its saved answer is ignored, then dropped by the next saved update |
+| Rename a step or field | Treated as a removal and an addition, so the old answer is not carried over |
+| Change a title or label | The new text is shown |
+
+A step loaded with an async function keeps its saved title and fields until it
+loads. Await `stepSchema.resolveStep()` before relying on that step's current
+settings.
+
+> **Warning:** Saved answers are not checked against the new definition. If a
+> field keeps its name but its value changes type, use a new storage key so old
+> drafts are not loaded.
+
 ## Choose the right lifetime
 
 Create and decorate a browser form once for its intended lifetime. Recreating a
@@ -82,9 +105,12 @@ For server rendering, create the factory and instances within the request or
 session scope. A module-level factory can otherwise share an instance across
 requests. A storage key does not create an in-memory session boundary.
 
-Without `window`, default browser storage is unavailable. The storage layer can
-accept a custom `store`; `throwWhenUndefined` enables strict failure for missing
-browser storage rather than relying on the default unavailable-storage behavior.
+Default browser storage is unavailable without `window`, or when the browser
+blocks `localStorage`. The form then keeps answers in memory. The storage layer
+can accept a custom `store`; `throwWhenUndefined` throws an `InvalidStorageError`
+instead of falling back to memory. If the storage backend rejects a write, for
+example because it is full, the live answers still update and the first rejection
+is logged as a console warning.
 Access `sessionStorage` or `localStorage` only in browser code.
 
 ## Restart a workflow

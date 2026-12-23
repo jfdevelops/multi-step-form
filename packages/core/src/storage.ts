@@ -7,7 +7,8 @@ export interface BaseStorageConfig<TKey extends string> {
   key: TKey;
   store?: Storage;
   /**
-  * An extra option to throw an error when {@linkcode window} is `undefined`
+  * An extra option to throw an error when no storage is available, either because
+  * {@linkcode window} is `undefined` or because the browser blocks `localStorage`
   * @default false
   */
   throwWhenUndefined?: boolean;
@@ -21,7 +22,21 @@ TKey extends string
 
 const WINDOW_UNDEFINED_MESSAGE =
 '"window" in undefined. No storage is available';
+const LOCAL_STORAGE_UNAVAILABLE_MESSAGE =
+'"localStorage" is unavailable. Values are only kept in memory';
 export const DEFAULT_STORAGE_KEY = 'MultiStepForm';
+
+/**
+* Browsers throw when `localStorage` is read while site data is blocked, and some
+* environments define `window` without it.
+*/
+function getLocalStorage(): Storage | undefined {
+  try {
+    return window.localStorage ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
 * Converts Date strings back to Date objects for fields with type: 'date'.
@@ -99,6 +114,7 @@ key extends string = DefaultStorageKey
   private readonly log: MultiStepFormLogger;
   private readonly shouldRunActions: boolean;
   private readonly throwWhenUndefined: boolean;
+  private hasWarnedAboutWrite = false;
 
   constructor(config: StorageConfig<data, key>) {
     const { key, data, store, throwWhenUndefined = false } = config;
@@ -119,8 +135,15 @@ key extends string = DefaultStorageKey
         this.log.warn(WINDOW_UNDEFINED_MESSAGE);
       }
     } else if (typeof window !== 'undefined') {
-      this.store = window.localStorage;
-      this.shouldRunActions = true;
+      const localStorage = getLocalStorage();
+
+      this.shouldRunActions = localStorage !== undefined;
+
+      if (localStorage) {
+        this.store = localStorage;
+      } else {
+        this.log.warn(LOCAL_STORAGE_UNAVAILABLE_MESSAGE);
+      }
     } else {
       this.shouldRunActions = false;
       this.log.warn(WINDOW_UNDEFINED_MESSAGE);
@@ -133,12 +156,26 @@ key extends string = DefaultStorageKey
     }
 
     InvalidStorageError.invariant(this.store, {
-      reason: this.shouldRunActions
-        ? WINDOW_UNDEFINED_MESSAGE
-        : 'No storage available',
+      reason:
+        typeof window === 'undefined'
+          ? WINDOW_UNDEFINED_MESSAGE
+          : LOCAL_STORAGE_UNAVAILABLE_MESSAGE,
       key: this.key,
       operation: 'access',
     });
+  }
+
+  private warnAboutWrite(error: unknown) {
+    if (this.hasWarnedAboutWrite) {
+      return;
+    }
+
+    this.hasWarnedAboutWrite = true;
+    // The logger is silent unless debugging, but losing persistence should be visible.
+    console.warn(
+      `[${DEFAULT_STORAGE_KEY}] Unable to save "${this.key}". Values are only kept in memory until a write succeeds.`,
+      error,
+    );
   }
 
   private resolveValue(value: Updater<data>) {
@@ -147,6 +184,21 @@ key extends string = DefaultStorageKey
     }
 
     return value;
+  }
+
+  /** Reads the saved text. A store that refuses access is treated like an empty one. */
+  private readItem() {
+    try {
+      return this.store.getItem(this.key);
+    } catch (error) {
+      InvalidStorageError.invariant(!this.throwWhenUndefined, {
+        reason: `Unable to read storage: ${String(error)}`,
+        key: this.key,
+        operation: 'read',
+      });
+
+      return null;
+    }
   }
 
   hasKey() {
@@ -158,7 +210,7 @@ key extends string = DefaultStorageKey
       return false;
     }
 
-    return this.store.getItem(this.key) !== null;
+    return this.readItem() !== null;
   }
 
   get() {
@@ -168,9 +220,9 @@ key extends string = DefaultStorageKey
       return;
     }
 
-    const item = this.store.getItem(this.key);
+    const item = this.readItem();
 
-    if (item) {
+    if (typeof item === 'string') {
       let parsed: unknown;
 
       try {
@@ -212,6 +264,11 @@ key extends string = DefaultStorageKey
 
     const resolvedValue = JSON.stringify(this.resolveValue(value));
 
-    this.store.setItem(this.key, resolvedValue);
+    try {
+      this.store.setItem(this.key, resolvedValue);
+    } catch (error) {
+      // A full or blocked store must not stop the live form from updating.
+      this.warnAboutWrite(error);
+    }
   }
 }

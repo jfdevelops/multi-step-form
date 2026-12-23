@@ -14,6 +14,7 @@ import {
   type UnionToTuple,
 } from '@/utils';
 import { addToTuple, mapToTuple } from '@/utils/helpers';
+import { isRecord } from '@/utils/is-record';
 import { Subscribable } from '../subscribable';
 import {
   getDefaultValues,
@@ -56,6 +57,24 @@ type StepOverrideResolutionState = {
   promise?: Promise<void>;
 };
 export type AsType = (typeof AS_TYPES)[number];
+/**
+ * Overlays saved state entries onto a step's current state. Entries that aren't objects
+ * can't be state, so they are ignored.
+ */
+function restoreStepState(currentState: unknown, storedState: unknown) {
+  if (!isRecord(currentState) || !isRecord(storedState)) {
+    return {};
+  }
+
+  const storedEntries = Object.entries(storedState).filter(([, entry]) =>
+    isRecord(entry),
+  );
+
+  return {
+    state: { ...currentState, ...Object.fromEntries(storedEntries) },
+  };
+}
+
 type Quote<T extends string[]> = {
   [K in keyof T]: T[K] extends string ? `'${T[K]}'` : never;
 };
@@ -675,67 +694,56 @@ export class MultiStepFormStepSchema<
   }
 
   /**
-   * Persisted storage is JSON, so function-valued field metadata (e.g. a date field's
-   * `transform`) never survives the round trip. Restore it from the current, in-memory
-   * fields — only `defaultValue` is trusted from storage.
+   * Restores saved values onto the current steps. Only each field's `defaultValue` and the
+   * step's `state` are taken from storage. Everything else comes from the definition, which
+   * may have gained, lost or changed steps and fields since the values were saved, and may
+   * hold functions that JSON can't represent.
    */
-  private restoreFieldMetadata(storageValues: value): value {
-    const merged: Record<string, unknown> = { ...storageValues };
-    const currentValue = this.value as unknown as Record<string, unknown>;
+  private restoreStoredValues(storedValues: Record<string, unknown>): value {
+    const restored: Record<string, unknown> = { ...this.value };
 
-    for (const [stepKey, storedStep] of Object.entries(merged)) {
-      const currentStep = currentValue[stepKey] as
-        | { fields?: Record<string, Record<string, unknown>> }
-        | undefined;
+    for (const [stepKey, currentStep] of Object.entries(restored)) {
+      const storedStep = storedValues[stepKey];
 
       if (
-        !currentStep?.fields ||
-        typeof storedStep !== 'object' ||
-        storedStep === null ||
-        !('fields' in storedStep) ||
-        storedStep.fields === null ||
-        typeof storedStep.fields !== 'object'
+        !isRecord(currentStep) ||
+        !isRecord(storedStep) ||
+        !isRecord(storedStep.fields)
       ) {
         continue;
       }
 
       if (
-        typeof this.resolvedDefinitions[stepKey as keyof def['steps']] === 'function'
+        typeof this.resolvedDefinitions[stepKey as keyof def['steps']] ===
+        'function'
       ) {
         // Keep persisted values until the loader supplies authoritative metadata.
+        restored[stepKey] = storedStep;
+
         continue;
       }
 
-      const currentFields = currentStep.fields;
-      const storedFields = (
-        storedStep as { fields: Record<string, Record<string, unknown>> }
-      ).fields;
-      const nextFields: Record<string, unknown> = { ...currentFields };
+      const fields = { ...(currentStep.fields as Record<string, object>) };
 
-      for (const [fieldName, storedField] of Object.entries(storedFields)) {
-        const currentField = currentFields[fieldName];
+      for (const [fieldName, currentField] of Object.entries(fields)) {
+        const storedField = storedStep.fields[fieldName];
 
-        if (
-          !currentField ||
-          typeof storedField !== 'object' ||
-          storedField === null
-        ) {
-          continue;
+        if (isRecord(storedField)) {
+          fields[fieldName] = {
+            ...currentField,
+            defaultValue: storedField.defaultValue,
+          };
         }
-
-        nextFields[fieldName] = {
-          ...currentField,
-          defaultValue: storedField.defaultValue,
-        };
       }
 
-      merged[stepKey] = {
-        ...storedStep,
-        fields: nextFields,
+      restored[stepKey] = {
+        ...currentStep,
+        fields,
+        ...restoreStepState(currentStep.state, storedStep.state),
       };
     }
 
-    return merged as value;
+    return restored as value;
   }
 
   /**
@@ -743,10 +751,10 @@ export class MultiStepFormStepSchema<
    */
   sync() {
     // TODO add "syncOptions" so caller can chose where to sync from ('storage' | 'instance')
-    const storageValues = this.__getStorage().get();
+    const storedValues: unknown = this.__getStorage().get();
 
-    if (storageValues) {
-      const restoredValues = this.restoreFieldMetadata(storageValues);
+    if (isRecord(storedValues)) {
+      const restoredValues = this.restoreStoredValues(storedValues);
       const resolvedStateValues = this.#internal.resolveStateValues(
         restoredValues,
       );
@@ -841,10 +849,14 @@ export class MultiStepFormStepSchema<
           } as never) as Record<string, unknown>;
           const loadedStep = instantiated[step] as {
             fields: Record<string, Record<string, unknown>>;
+            state?: unknown;
           };
-          const storedFields = (this.value[step] as {
+          const { fields: storedFields, state: storedState } = this.value[
+            step
+          ] as {
             fields?: Record<string, Record<string, unknown>>;
-          }).fields;
+            state?: unknown;
+          };
           const nextFields = { ...loadedStep.fields };
 
           for (const [name, field] of Object.entries(nextFields)) {
@@ -856,7 +868,11 @@ export class MultiStepFormStepSchema<
           }
           const next = {
             ...this.value,
-            [step]: { ...loadedStep, fields: nextFields },
+            [step]: {
+              ...loadedStep,
+              fields: nextFields,
+              ...restoreStepState(loadedStep.state, storedState),
+            },
           } as value;
           this.resolvedDefinitions[step] = resolved as def['steps'][targetStep];
           this.#baseDefaultValues.set(
