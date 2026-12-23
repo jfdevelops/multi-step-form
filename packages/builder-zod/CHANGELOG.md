@@ -1,5 +1,11 @@
 # @jfdevelops/multi-step-form-builder-zod
 
+## 1.1.2
+
+### Patch Changes
+
+- @jfdevelops/multi-step-form-builder-core@1.1.2
+
 ## 1.1.1
 
 ### Patch Changes

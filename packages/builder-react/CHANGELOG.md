@@ -1,5 +1,11 @@
 # @jfdevelops/react-multi-step-form-builder
 
+## 1.0.3
+
+### Patch Changes
+
+- @jfdevelops/multi-step-form-builder-core@1.1.2
+
 ## 1.0.2
 
 ### Patch Changes

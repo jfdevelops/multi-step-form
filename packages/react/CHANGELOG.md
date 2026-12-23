@@ -1,5 +1,27 @@
 # @jfdevelops/react-multi-step-form
 
+## 1.3.0
+
+### Minor Changes
+
+- 11729a2: Stop serializing values for debug messages when `debug` is off. Updates and `ctxData` did this for every discarded message, which was wasted work and threw for values JSON can't represent.
+
+  Add `storage.debug` to log a warning when no storage is available. The warning existed but could never be shown.
+
+  Use `-` as the default delimiter when a logger prefix is appended or prepended, instead of printing `undefined`. `<Selector debug>` no longer logs its raw prefix.
+
+- 11729a2: Add `onEvent` to `.configure()`. It is called after a step is updated or reset with the event type, instance, step and targeted fields, and never with field values.
+
+  Deprecate `MultiStepFormLogger`, `MultiStepFormLoggerOptions` and `DEFAULT_LOGGER_PREFIX`. They will be removed in the next major version. The `debug` options stay.
+
+### Patch Changes
+
+- 11729a2: Skip JSON serialization for storage writes when an instance isn't persisted. This removes wasted work on every update, and the storage error when a field was set to a value JSON can't represent.
+- Updated dependencies [11729a2]
+- Updated dependencies [11729a2]
+- Updated dependencies [11729a2]
+  - @jfdevelops/multi-step-form-core@1.3.0
+
 ## 1.2.0
 
 ### Minor Changes
