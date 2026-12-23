@@ -72,9 +72,28 @@ const setQuantity = form.stepSchema.value.step1.createHelperFn({
 setQuantity({ data: 3 });
 ```
 
-Use a synchronous Standard Schema validator here. The callback receives validated
-`data`; the public invocation wraps it in `{ data }`. A helper without a validator
-has no caller-data argument. Keep runtime boundary checks appropriate to the
+Use a synchronous Standard Schema validator, or a plain function that returns the
+validated value and throws when the input is invalid:
+
+```ts
+const setPositiveQuantity = form.stepSchema.value.step1.createHelperFn({
+  validator: (value: number) => {
+    const quantity = Math.round(value);
+
+    if (!(quantity >= 1)) {
+      throw new RangeError('Enter at least one ticket');
+    }
+
+    return quantity;
+  },
+}, ({ data, update }) => {
+  update.step1({ fields: ['fields.quantity.defaultValue'], updater: data });
+});
+```
+
+The callback receives the validator's output as `data`, including any
+transformation; the public invocation wraps the input in `{ data }`. A helper
+without a validator has no caller-data argument. Keep runtime boundary checks appropriate to the
 actual untrusted input; a TypeScript annotation alone does not validate JSON.
 
 ## Coordinate multiple steps
@@ -90,11 +109,13 @@ const changeAndUnconfirm = form.stepSchema.createHelperFn({
 changeAndUnconfirm();
 ```
 
-`stepData` limits available context and named utilities. It accepts `'all'`,
-tuple, or object selectors. Multiple update calls are separate operations; the
+`stepData` limits the available context. It accepts `'all'`, tuple, or object
+selectors. `update` and `reset` can target every step by name, including steps
+that `stepData` leaves out. Multiple update calls are separate operations; the
 helper groups domain behavior but does not promise an atomic transaction.
 
-`ctxData` can project additional context from selected data for a general helper.
+`ctxData` can project additional context for a general helper. It receives the
+steps that `stepData` leaves out, or every step when `stepData` is `'all'`.
 Keep it derived from the invocation's current context rather than capturing a
 stale answer at helper creation. Do not call React hooks from a core helper.
 

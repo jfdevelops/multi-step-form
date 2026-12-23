@@ -42,9 +42,9 @@ import {
 } from '@/utils/helpers';
 import { path } from '@/utils/path';
 import {
-  runStandardValidation,
-  validateStandardSchema,
-  type StandardSchemaValidator,
+  runValidation,
+  validateInput,
+  type AnyValidator,
 } from '@/utils/validator';
 
 function verifyUpdate<def, paths extends DeepKeys<def>>(options: {
@@ -693,6 +693,8 @@ export class MultiStepFormStepSchemaInternal<
 
     if (HelperFnChosenSteps.isTuple<DeepKeys<currentStep>>(fields)) {
       reset(fields as never);
+
+      return;
     }
 
     if (typeof fields === 'object' && Object.keys(fields).length > 0) {
@@ -722,130 +724,50 @@ export class MultiStepFormStepSchemaInternal<
     this.createStepResetterFnImpl(options);
   }
 
+  private assertChosenSteps(chosenSteps: unknown, operation: string) {
+    const steps = Object.keys(this.value);
+
+    if (!HelperFnChosenSteps.isValid(chosenSteps, steps)) {
+      throw new TypeError(
+        `[${operation}]: ${HelperFnChosenSteps.createCatchAllMessage(steps)}`,
+      );
+    }
+  }
+
   createHelperFnInputUpdate<
     chosenSteps extends HelperFnChosenSteps.main<value, StepNumbers<value>>
   >(chosenSteps: chosenSteps) {
-    const match = HelperFnChosenSteps.match({
-      meta: {
-        value: this.value,
-      },
-      validValues: ({ meta }) => Object.keys(meta.value),
-      all: ({ meta }) => {
-        const stepSpecificUpdateFn = typedObjectKeys(meta.value).reduce(
-          (acc, key) => {
-            (acc as any)[key] = this.createStepUpdaterFn(key as never);
+    this.assertChosenSteps(chosenSteps, 'update');
 
-            return acc;
-          },
-          {} as UpdateFn.createHelperFnForAllSteps<value, chosenSteps>
-        );
-        const update = Object.assign(
-          this.update.bind(this),
-          stepSpecificUpdateFn
-        ) as UpdateFn.HelperFn<value, chosenSteps>;
+    const stepFunctions = Object.fromEntries(
+      typedObjectKeys(this.value).map((step) => [
+        step,
+        this.createStepUpdaterFn(step as never),
+      ]),
+    );
 
-        return update;
-      },
-      object: ({ chosenSteps }) => {
-        const stepSpecificUpdateFn = Object.keys(chosenSteps).reduce(
-          (acc, key) => {
-            (acc as any)[key] = this.createStepUpdaterFn(key as never);
-
-            return acc;
-          },
-          {} as UpdateFn.createHelperFnForObjectSteps<value, chosenSteps>
-        );
-        const update = Object.assign(
-          this.update.bind(this),
-          stepSpecificUpdateFn
-        ) as UpdateFn.HelperFn<value, chosenSteps>;
-
-        return update;
-      },
-      tuple: () => {
-        const stepSpecificUpdateFn = (
-          chosenSteps as HelperFnChosenSteps.tupleNotation<StepNumbers<value>>
-        ).reduce((acc, step) => {
-          (acc as any)[step] = this.createStepUpdaterFn(step);
-
-          return acc;
-        }, {} as UpdateFn.createHelperFnForTupleSteps<value, chosenSteps>);
-        const update = Object.assign(
-          this.update.bind(this),
-          stepSpecificUpdateFn
-        ) as UpdateFn.HelperFn<value, chosenSteps>;
-
-        return update;
-      },
-      default: ({ errorMessage }) => {
-        throw new TypeError(`[update]: ${errorMessage}`);
-      },
-    });
-
-    return match<value, chosenSteps>(chosenSteps);
+    return Object.assign(
+      this.update.bind(this),
+      stepFunctions,
+    ) as unknown as UpdateFn.HelperFn<value, chosenSteps>;
   }
 
   createHelperFnInputReset<
     chosenSteps extends HelperFnChosenSteps.main<value, StepNumbers<value>>
   >(chosenSteps: chosenSteps) {
-    const match = HelperFnChosenSteps.match({
-      meta: {
-        value: this.value,
-      },
-      validValues: ({ meta }) => Object.keys(meta.value),
-      all: () => {
-        const stepSpecificUpdateFn = typedObjectKeys(this.value).reduce(
-          (acc, key) => {
-            (acc as any)[key] = this.createStepResetterFn(key as never);
+    this.assertChosenSteps(chosenSteps, 'reset');
 
-            return acc;
-          },
-          {} as ResetFn.createHelperFnForAllSteps<value, chosenSteps>
-        );
-        const reset = Object.assign(
-          this.reset,
-          stepSpecificUpdateFn
-        ) as ResetFn.HelperFn<value, chosenSteps>;
+    const stepFunctions = Object.fromEntries(
+      typedObjectKeys(this.value).map((step) => [
+        step,
+        this.createStepResetterFn(step as never),
+      ]),
+    );
 
-        return reset;
-      },
-      tuple: () => {
-        const stepSpecificUpdateFn = (
-          chosenSteps as HelperFnChosenSteps.tupleNotation<StepNumbers<value>>
-        ).reduce((acc, step) => {
-          (acc as any)[step] = this.createStepResetterFn(step as never);
-
-          return acc;
-        }, {} as ResetFn.createHelperFnForTupleSteps<value, chosenSteps>);
-        const reset = Object.assign(
-          this.reset,
-          stepSpecificUpdateFn
-        ) as ResetFn.HelperFn<value, chosenSteps>;
-
-        return reset;
-      },
-      object: ({ chosenSteps }) => {
-        const stepSpecificUpdateFn = Object.keys(chosenSteps).reduce(
-          (acc, key) => {
-            (acc as any)[key] = this.createStepResetterFn(key as never);
-
-            return acc;
-          },
-          {} as ResetFn.createHelperFnForObjectSteps<value, chosenSteps>
-        );
-        const reset = Object.assign(
-          this.reset,
-          stepSpecificUpdateFn
-        ) as ResetFn.HelperFn<value, chosenSteps>;
-
-        return reset;
-      },
-      default: ({ errorMessage }) => {
-        throw new TypeError(`[reset]: ${errorMessage}`);
-      },
-    });
-
-    return match<value, chosenSteps>(chosenSteps);
+    return Object.assign(
+      this.reset.bind(this),
+      stepFunctions,
+    ) as unknown as ResetFn.HelperFn<value, chosenSteps>;
   }
 
   private resolveStepIsComplete<targetStep extends StepNumbers<value>>(
@@ -884,9 +806,9 @@ export class MultiStepFormStepSchemaInternal<
     return () => {
       const original = (this.#originalValue as Record<string, unknown>)[
         targetStep as string
-      ] as { validateFields: StandardSchemaValidator };
+      ] as { validateFields: AnyValidator };
 
-      return validateStandardSchema(
+      return validateInput(
         original.validateFields,
         this.getFieldValues(this.value[targetStep]),
       );
@@ -953,6 +875,8 @@ export class MultiStepFormStepSchemaInternal<
           // Create ctx fresh each time the function is called to ensure it has the latest this.value
           let ctx = createCtx(this.value, stepData);
 
+          let validated: { data?: unknown } = {};
+
           if ('validator' in optionsOrFunction) {
             InvalidHelperInputError.invariant(
               typeof input === 'object',
@@ -964,105 +888,95 @@ export class MultiStepFormStepSchemaInternal<
               },
             );
 
-            runStandardValidation(
-              optionsOrFunction.validator as StandardSchemaValidator,
-              input.data
-            );
-
-            if (optionsOrFunction.ctxData) {
-              const ctxData = optionsOrFunction.ctxData;
-
-              InvalidContextError.invariant(
-                typeof ctxData === 'function',
-                {
-                  reason: 'Option "ctxData" must be a function',
-                  value: ctxData,
-                  expected: 'function',
-                },
-              );
-
-              const logger = new MultiStepFormLogger({
-                debug: false,
-                prefix: (value) => `${value}:ctxData`,
-              });
-              const match = HelperFnChosenSteps.match({
-                meta: {
-                  value: this.value,
-                  stepData,
-                  ctxData,
-                  logger,
-                },
-                validValues: ({ meta }) => Object.keys(meta.value),
-                all: ({ meta }) => {
-                  // Allow all steps to be selected
-                  const { value, ctxData, logger } = meta;
-
-                  return this.buildCtxData({
-                    ctxData,
-                    values: value,
-                    logger,
-                  });
-                },
-                tuple: ({ meta }) => {
-                  // Allow the non-selected steps to be selected
-                  const { value, stepData, ctxData, logger } = meta;
-                  const targetSteps = HelperFnChosenSteps.createTupleNotation(
-                    ...(stepData as HelperFnChosenSteps.tupleNotation<
-                      StepNumbers<value>
-                    >)
-                  );
-                  const values = omit(value, targetSteps);
-
-                  return this.buildCtxData({
-                    ctxData,
-                    values,
-                    logger,
-                  });
-                },
-                object: ({ meta }) => {
-                  // Allow the non-selected steps to be selected
-                  const { value, stepData, ctxData, logger } = meta;
-                  const targetSteps = Object.keys(
-                    stepData
-                  ) as StepNumbers<value>[];
-                  const values = omit(value, targetSteps);
-
-                  return this.buildCtxData({
-                    ctxData,
-                    values,
-                    logger,
-                  });
-                },
-                default: ({ errorMessage }) => {
-                  throw new TypeError(`[ctxData]: ${errorMessage}`);
-                },
-              });
-              const additionalCtx = match<value, chosenSteps>(stepData);
-
-              ctx = {
-                ...ctx,
-                ...additionalCtx,
-              } as never;
-            }
-
-            return fn({
-              ctx: ctx as never,
-              ...functions,
-              ...input,
-            } as never);
+            validated = {
+              data: runValidation(
+                optionsOrFunction.validator as AnyValidator,
+                input.data,
+              ),
+            };
           }
 
-          return (
-            fn as HelperFnInput.WithoutValidator<
-              value,
-              chosenSteps,
-              additionalCtx,
-              response
-            >
-          )({
+          if (optionsOrFunction.ctxData) {
+            const ctxData = optionsOrFunction.ctxData;
+
+            InvalidContextError.invariant(
+              typeof ctxData === 'function',
+              {
+                reason: 'Option "ctxData" must be a function',
+                value: ctxData,
+                expected: 'function',
+              },
+            );
+
+            const logger = new MultiStepFormLogger({
+              debug: false,
+              prefix: (value) => `${value}:ctxData`,
+            });
+            const match = HelperFnChosenSteps.match({
+              meta: {
+                value: this.value,
+                stepData,
+                ctxData,
+                logger,
+              },
+              validValues: ({ meta }) => Object.keys(meta.value),
+              all: ({ meta }) => {
+                // Allow all steps to be selected
+                const { value, ctxData, logger } = meta;
+
+                return this.buildCtxData({
+                  ctxData,
+                  values: value,
+                  logger,
+                });
+              },
+              tuple: ({ meta }) => {
+                // Allow the non-selected steps to be selected
+                const { value, stepData, ctxData, logger } = meta;
+                const targetSteps = HelperFnChosenSteps.createTupleNotation(
+                  ...(stepData as HelperFnChosenSteps.tupleNotation<
+                    StepNumbers<value>
+                  >)
+                );
+                const values = omit(value, targetSteps);
+
+                return this.buildCtxData({
+                  ctxData,
+                  values,
+                  logger,
+                });
+              },
+              object: ({ meta }) => {
+                // Allow the non-selected steps to be selected
+                const { value, stepData, ctxData, logger } = meta;
+                const targetSteps = Object.keys(
+                  stepData
+                ) as StepNumbers<value>[];
+                const values = omit(value, targetSteps);
+
+                return this.buildCtxData({
+                  ctxData,
+                  values,
+                  logger,
+                });
+              },
+              default: ({ errorMessage }) => {
+                throw new TypeError(`[ctxData]: ${errorMessage}`);
+              },
+            });
+            const additionalCtx = match<value, chosenSteps>(stepData);
+
+            ctx = {
+              ...ctx,
+              ...additionalCtx,
+            } as never;
+          }
+
+          return fn({
             ctx: ctx as never,
             ...functions,
-          });
+            ...validated,
+          } as never);
         };
       }
 

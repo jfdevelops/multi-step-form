@@ -61,6 +61,8 @@ reads outside state can keep an outdated result.
 
 Completion is synchronous. Use a synchronous supported validator for that
 decision, and represent remote eligibility as resolved application state.
+`validateFields` can also be a plain function, which marks the step incomplete by
+throwing.
 Validator transformations do not mean that every edited field has already been
 replaced by transformed output.
 

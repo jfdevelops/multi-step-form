@@ -1,8 +1,9 @@
 import type { instantiateSteps, StepNumbers } from '@/steps/steps';
-import type { Constrain, Expand } from '@/utils';
+import type { Constrain } from '@/utils';
 import type {
   AnyValidator,
   DefaultValidator,
+  ResolveValidatorInput,
   ResolveValidatorOutput,
 } from '@/utils/validator';
 import type { ResetFn } from '../reset-fn';
@@ -10,14 +11,6 @@ import type { UpdateFn } from '../update-fn';
 import type { HelperFn, HelperFnChosenSteps } from '.';
 
 type RequiredInputFn<input, response> = (input: input) => response;
-type OptionalInputFn<input, response> = (input?: input) => response;
-type AllKeysRequired<T extends object> = keyof T extends never
-  ? false
-  : {
-      [K in keyof T]-?: {} extends Pick<T, K> ? false : true;
-    }[keyof T] extends false
-  ? false
-  : true;
 
 export namespace HelperFnInput {
   export interface BaseInput<
@@ -102,22 +95,12 @@ export namespace HelperFnOptions {
 }
 
 export namespace HelperFnOutput {
-  export type Input<t, data = Expand<ResolveValidatorOutput<t>>> = [t] extends [
-    object
-  ]
-    ? AllKeysRequired<t> extends true
-      ? { data: data }
-      : { data?: data }
-    : { data: data };
-  export type WithValidator<
-    validator,
-    response,
-    data = Expand<ResolveValidatorOutput<validator>>
-  > = [data] extends [object]
-    ? AllKeysRequired<data> extends true
-      ? RequiredInputFn<Input<data>, response>
-      : OptionalInputFn<Input<data>, response>
-    : RequiredInputFn<Input<data>, response>;
+  /** What callers pass: the input the validator accepts, before any transformation. */
+  export type Input<validator> = { data: ResolveValidatorInput<validator> };
+  export type WithValidator<validator, response> = RequiredInputFn<
+    Input<validator>,
+    response
+  >;
   export type WithoutInput<response> = () => response;
 }
 

@@ -10,7 +10,7 @@ import type { instantiateSteps, StepNumbers } from './steps/steps';
 import { path } from './utils/path';
 import type { DeepPartial, Expand } from './utils/types';
 import {
-  runStandardValidation,
+  runValidation,
   type AnyValidator,
   type ResolveValidatorInput,
   type ResolveValidatorOutput,
@@ -447,14 +447,10 @@ function createScopedUpdate<
         return inputValue as unknown as callableInput;
       }
 
-      if ('~standard' in scopeOptions.inputValidator) {
-        return runStandardValidation(
-          scopeOptions.inputValidator,
-          inputValue,
-        ) as callableInput;
-      }
-
-      return scopeOptions.inputValidator(inputValue) as callableInput;
+      return runValidation(
+        scopeOptions.inputValidator,
+        inputValue,
+      ) as callableInput;
     }
 
     function updateFunction(inputValue: callableArgument) {

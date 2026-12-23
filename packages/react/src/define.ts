@@ -38,9 +38,10 @@ import {
   type StepSpecificComponent,
 } from './steps';
 import type {
-  CreateComponent,
+  CreateComponentConfig,
   CreatedMultiStepFormComponent,
 } from './utils';
+import { getRender } from './render-option';
 import { createElement, type ReactNode } from 'react';
 
 // The factory schema is an API surface, not a persisted form instance. Keeping its
@@ -301,17 +302,16 @@ interface MultiStepFormReactFactoryCreateComponentFn<
         DefineReactValue<TSteps, TCasing, TFormLibrary>,
         [targetStep],
         true
-      > & {
-        render: CreateComponent<
-          StepSpecificComponent.instanceInput<
-            DefineReactConfig<TSteps, TCasing, TFormLibrary>,
-            DefineReactValue<TSteps, TCasing, TFormLibrary>,
-            [targetStep],
-            true
-          >,
-          props
-        >;
-      },
+      > &
+      CreateComponentConfig<
+        StepSpecificComponent.instanceInput<
+          DefineReactConfig<TSteps, TCasing, TFormLibrary>,
+          DefineReactValue<TSteps, TCasing, TFormLibrary>,
+          [targetStep],
+          true
+        >,
+        props
+      >,
   ): CreatedMultiStepFormComponent<props>;
 
   <
@@ -326,15 +326,14 @@ interface MultiStepFormReactFactoryCreateComponentFn<
       chosenSteps
     > & {
       formLibrary?: false;
-      render: CreateComponent<
+    } & CreateComponentConfig<
         StepSpecificComponent.instanceInput<
           DefineReactConfig<TSteps, TCasing, TFormLibrary>,
           DefineReactValue<TSteps, TCasing, TFormLibrary>,
           chosenSteps
         >,
         props
-      >;
-    },
+      >,
   ): CreatedMultiStepFormComponent<props>;
 
   forField: ForField.createComponentFn<
@@ -690,8 +689,7 @@ function createReactFactory<
       step: string;
       field?: string;
       fields?: readonly string[];
-      render: (field: unknown, props: unknown) => ReactNode;
-    }) {
+    } & CreateComponentConfig<unknown, unknown>) {
       // Each explicitly selected instance gets its own bound component. Caching preserves
       // component identity and subscriptions without relying on mutable global selection.
       const components = new WeakMap<object, (props?: unknown) => ReactNode>();
@@ -731,7 +729,7 @@ function createReactFactory<
           Component = step.createComponent.forField({
             field: componentConfig.field,
             fields: componentConfig.fields,
-            render: componentConfig.render,
+            render: getRender(componentConfig),
           });
           components.set(instance, Component);
         }
@@ -766,8 +764,7 @@ function createReactFactory<
     Object.assign(step.createComponent, {
       forField: (config: {
         field?: string;
-        render: (field: unknown, props: unknown) => ReactNode;
-      }) => sharedFieldComponent.forField({ ...config, step: stepKey }),
+      } & CreateComponentConfig<unknown, unknown>) => sharedFieldComponent.forField({ ...config, step: stepKey }),
     });
   }
 

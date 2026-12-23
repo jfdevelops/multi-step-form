@@ -24,6 +24,7 @@ import type {
   FormLibraryRenderInput,
 } from './form-library';
 import { UseSelector } from './hooks/use-selector';
+import type { RenderOption } from './render-option';
 import { selector } from './selector';
 import {
   CreateComponent,
@@ -523,11 +524,10 @@ export namespace StepSpecificComponent {
     customProps extends object,
   > = {
     field: targetField;
-    render: CreateComponent<
-      fieldInput<def, value, targetStep, targetField>,
-      customProps
-    >;
-  };
+  } & CreateComponentConfig<
+    fieldInput<def, value, targetStep, targetField>,
+    customProps
+  >;
 
   export type selectableFieldConfig<
     def extends StepSchema.Config,
@@ -538,11 +538,10 @@ export namespace StepSpecificComponent {
   > = {
     /** Limits the fields accepted by the returned component and narrows `render` field data. */
     fields?: readonly targetField[];
-    render: CreateComponent<
-      fieldInput<def, value, targetStep, targetField>,
-      customProps
-    >;
-  };
+  } & CreateComponentConfig<
+    fieldInput<def, value, targetStep, targetField>,
+    customProps
+  >;
 
   export type instanceInput<
     def extends StepSchema.Config,
@@ -674,26 +673,28 @@ export interface StepSpecificCreateHookFn<
     functionKey extends HookFunctionKey<input>,
     props = undefined,
     result = void,
-  >(config: {
-    function: functionKey;
-    render: (
-      input: input & {
-        run: HookRunner<Extract<input[functionKey], HookFunction>>;
-      },
-      props: props,
-    ) => result;
-  }): CreatedHook<props, result>;
+  >(
+    config: { function: functionKey } & RenderOption<
+      (
+        input: input & {
+          run: HookRunner<Extract<input[functionKey], HookFunction>>;
+        },
+        props: props,
+      ) => result
+    >,
+  ): CreatedHook<props, result>;
 
   /** Creates a hook that schedules a prepared update callable after commit. */
-  <fn extends HookFunction, props = undefined, result = void>(config: {
-    function: fn;
-    render: (
-      input: StepSpecificComponent.input<def, value, targetStep, {}> & {
-        run: HookRunner<fn>;
-      },
-      props: props,
-    ) => result;
-  }): CreatedHook<props, result>;
+  <fn extends HookFunction, props = undefined, result = void>(
+    config: { function: fn } & RenderOption<
+      (
+        input: StepSpecificComponent.input<def, value, targetStep, {}> & {
+          run: HookRunner<fn>;
+        },
+        props: props,
+      ) => result
+    >,
+  ): CreatedHook<props, result>;
 }
 
 /**

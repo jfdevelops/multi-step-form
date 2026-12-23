@@ -150,10 +150,61 @@ export function validateStandardSchema<Schema extends StandardSchemaValidator>(
   }
 }
 
-export function allowsStandardValidation<
-  Schema extends StandardSchemaValidator,
->(schema: Schema, input: StandardSchemaV1.InferInput<Schema>) {
-  return validateStandardSchema(schema, input).success;
+function isStandardSchema(
+  validator: AnyValidator,
+): validator is AnyStandardSchemaValidator {
+  // Some libraries, such as ArkType, use callable schemas.
+  return '~standard' in validator;
+}
+
+/** Calls a plain validator function, which must be synchronous like a schema. */
+function runFunctionValidator(
+  validator: Exclude<AnyValidator, AnyStandardSchemaValidator>,
+  input: unknown,
+): unknown {
+  const output: unknown = validator(input);
+
+  if (output instanceof Promise) {
+    // The result is unused, so a later rejection must not surface as unhandled.
+    output.catch(() => {});
+
+    throw new TypeError('Validation must be synchronous');
+  }
+
+  return output;
+}
+
+/** Validates without throwing. A plain function reports invalid input by throwing. */
+export function validateInput(
+  validator: AnyValidator,
+  input: unknown,
+): StepValidateResult<unknown> {
+  if (isStandardSchema(validator)) {
+    return validateStandardSchema(validator, input);
+  }
+
+  try {
+    return { success: true, value: runFunctionValidator(validator, input) };
+  } catch (error) {
+    return {
+      success: false,
+      issues: [
+        {
+          message: error instanceof Error ? error.message : 'Validation failed',
+        },
+      ],
+    };
+  }
+}
+
+/** Returns the validated input, or throws when it is invalid. */
+export function runValidation(
+  validator: AnyValidator,
+  input: unknown,
+): unknown {
+  return isStandardSchema(validator)
+    ? runStandardValidation(validator, input)
+    : runFunctionValidator(validator, input);
 }
 
 export function runStandardValidation<Schema extends StandardSchemaValidator>(

@@ -12,6 +12,7 @@ import {
   type ReactNode,
   useSyncExternalStore,
 } from 'react';
+import { getRender, type RenderOption } from './render-option';
 import type { CreatedMultiStepFormComponent } from './utils';
 import type { instantiateReactSteps } from './steps';
 
@@ -40,9 +41,18 @@ export namespace MultiStepFormSchemaConfig {
   }
     ? alias
     : defaultFormAlias;
-  export type inferFormProps<def> = def extends {
-    render: infer render;
+  /** The form's render callback, configured as either `render` or `Render`. */
+  type inferRender<def> = def extends {
+    render: infer render extends (...args: any[]) => ReactNode;
   }
+    ? render
+    : def extends {
+          Render: infer render extends (...args: any[]) => ReactNode;
+        }
+      ? render
+      : undefined;
+  export type inferFormProps<def> =
+    inferRender<def> extends infer render
     ? render extends (...args: infer args) => ReactNode
       ? args extends [context: any, customProps: infer props, ...rest: any[]]
         ? props
@@ -83,11 +93,10 @@ export namespace MultiStepFormSchemaConfig {
   }
     ? enabledForSteps
     : defaultEnabledFor;
-  export type inferComponent<def> = def extends { render: infer render }
-    ? render extends (...args: any[]) => ReactNode
-      ? CreatedMultiStepFormComponent<inferFormProps<def>>
-      : never
-    : never;
+  export type inferComponent<def> =
+    inferRender<def> extends undefined
+      ? never
+      : CreatedMultiStepFormComponent<inferFormProps<def>>;
   export type inferredFormComponent<def> = {
     [key in inferFormAlias<def>]: inferComponent<def>;
   };
@@ -271,7 +280,7 @@ export namespace MultiStepFormSchemaConfig {
   };
 
   export namespace FormConfig {
-    export type withoutRender<def> = Omit<def, 'render'>;
+    export type withoutRender<def> = Omit<def, 'render' | 'Render'>;
   }
 
   export type formDefinition<formConfig> =
@@ -283,13 +292,83 @@ export namespace MultiStepFormSchemaConfig {
     };
 
   /**
-   * The configuration options for the `form` option.
+   * The configuration options for the `form` option. The callback can be named `render` or
+   * `Render`.
+   *
+   * @param context The current form id, live step data, and hook-free derived-data callbacks.
+   * @param customProps Props supplied to the injected form component.
+   * @returns The rendered custom form.
+   * @example
+   * ### With custom props
+   * ```tsx
+   * type CustomProps = {
+   *   title: string;
+   *   description?: string;
+   *   children: ReactNode;
+   * };
+   *
+   * const schema = defineMultiStepForm({
+   *  steps: {
+   *    step1: {
+   *      title: 'Step 1',
+   *      fields: {
+   *        firstName: {
+   *          defaultValue: ''
+   *       }
+   *     }
+   *   },
+   *   form: {
+   *    alias: 'MyCustomForm',
+   *    render(context, props: CustomProps) {
+   *      const { ProgressText } = context.getProgress({ targetStep: 'step1' });
+   *      return (
+   *         <div>
+   *          <h1>{props.title}</h1>
+   *          <p>{props.description}</p>
+   *          <ProgressText />
+   *          <form>{props.children}</form>
+   *         </div>
+   *       );
+   *     }
+   *   }
+   *  }
+   * })
+   * ```
+   * ### Without custom props
+   * ```tsx
+   * const schema = defineMultiStepForm({
+   *  steps: {
+   *    step1: {
+   *      title: 'Step 1',
+   *      fields: {
+   *        firstName: {
+   *          defaultValue: ''
+   *       }
+   *     }
+   *   },
+   *   form: {
+   *    alias: 'MyCustomForm',
+   *    render(context) {
+   *      // return custom form here
+   *     }
+   *   }
+   *  }
+   * })
+   * ```
    */
-  export interface FormConfig<
+  export type FormConfig<
     def extends StepSchema.Config = StepSchema.Config,
     value extends instantiateReactSteps<def> = instantiateReactSteps<def>,
     customProps = undefined,
-  > {
+  > = FormOptions<value> &
+    RenderOption<
+      (
+        context: renderContext<renderContextSteps<value>>,
+        customProps: customProps,
+      ) => ReactNode
+    >;
+
+  export interface FormOptions<value extends instantiateReactSteps> {
     /**
      * The `id` for the form component.
      *
@@ -337,73 +416,6 @@ export namespace MultiStepFormSchemaConfig {
      * If no value is given, the form will be accessible for all the
      */
     enabledForSteps?: HelperFnChosenSteps.main<value, StepNumbers<value>>;
-    /**
-     *
-     * @param context The current form id, live step data, and hook-free derived-data callbacks.
-     * @param customProps Props supplied to the injected form component.
-     * @returns The rendered custom form.
-     * @example
-     * ### With custom props
-     * ```tsx
-     * type CustomProps = {
-     *   title: string;
-     *   description?: string;
-     *   children: ReactNode;
-     * };
-     *
-     * const schema = defineMultiStepForm({
-     *  steps: {
-     *    step1: {
-     *      title: 'Step 1',
-     *      fields: {
-     *        firstName: {
-     *          defaultValue: ''
-     *       }
-     *     }
-     *   },
-     *   form: {
-     *    alias: 'MyCustomForm',
-     *    render(context, props: CustomProps) {
-     *      const { ProgressText } = context.getProgress({ targetStep: 'step1' });
-     *      return (
-     *         <div>
-     *          <h1>{props.title}</h1>
-     *          <p>{props.description}</p>
-     *          <ProgressText />
-     *          <form>{props.children}</form>
-     *         </div>
-     *       );
-     *     }
-     *   }
-     *  }
-     * })
-     * ```
-     * ### Without custom props
-     * ```tsx
-     * const schema = defineMultiStepForm({
-     *  steps: {
-     *    step1: {
-     *      title: 'Step 1',
-     *      fields: {
-     *        firstName: {
-     *          defaultValue: ''
-     *       }
-     *     }
-     *   },
-     *   form: {
-     *    alias: 'MyCustomForm',
-     *    render(context) {
-     *      // return custom form here
-     *     }
-     *   }
-     *  }
-     * })
-     * ```
-     */
-    render: (
-      context: renderContext<renderContextSteps<value>>,
-      customProps: customProps,
-    ) => ReactNode;
   }
 
   export function instantiateFormConfig<
@@ -435,9 +447,9 @@ export namespace MultiStepFormSchemaConfig {
       const {
         alias = defaults.alias,
         enabledForSteps = defaults.enabledForSteps,
-        render,
         id,
       } = config;
+      const render = getRender(config as FormConfig<def, value>);
       if (id) {
         InvalidFormConfigError.invariant(typeof id === 'string', {
           reason: 'The id must be a string',

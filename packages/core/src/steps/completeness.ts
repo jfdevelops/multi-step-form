@@ -1,6 +1,6 @@
 import {
-  allowsStandardValidation,
-  type StandardSchemaValidator,
+  type AnyValidator,
+  validateInput,
 } from '@/utils/validator';
 
 export interface StepCompletenessDefinition {
@@ -40,10 +40,10 @@ function evaluateCompleteness(
   }
 
   if (definition.validateFields) {
-    return allowsStandardValidation(
-      definition.validateFields as StandardSchemaValidator,
+    return validateInput(
+      definition.validateFields as AnyValidator,
       getFieldValues(fields),
-    );
+    ).success;
   }
 
   return true;
