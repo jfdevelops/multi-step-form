@@ -670,11 +670,19 @@ export class MultiStepFormStepSchema<
           },
         );
 
+        const resetSteps = this.#internal.createHelperFnInputReset(stepData);
+        // `reset()` defaults to this step, but can also target any other step.
+        const reset = Object.assign(
+          (options?: object) =>
+            resetSteps({ targetStep: step, ...options } as never),
+          resetSteps,
+        );
+
         let fnInput = {
           ctx: resolvedCtx,
           update: this.#internal.createHelperFnInputUpdate(stepData),
           onInputChange: this.#internal.createStepUpdaterFn(step),
-          reset: this.#internal.createStepResetterFn(step),
+          reset,
           Field,
           Suspend: SuspendStep,
           useStep,

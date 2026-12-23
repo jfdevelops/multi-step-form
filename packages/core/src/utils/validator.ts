@@ -157,6 +157,23 @@ function isStandardSchema(
   return '~standard' in validator;
 }
 
+/** Calls a plain validator function, which must be synchronous like a schema. */
+function runFunctionValidator(
+  validator: Exclude<AnyValidator, AnyStandardSchemaValidator>,
+  input: unknown,
+): unknown {
+  const output: unknown = validator(input);
+
+  if (output instanceof Promise) {
+    // The result is unused, so a later rejection must not surface as unhandled.
+    output.catch(() => {});
+
+    throw new TypeError('Validation must be synchronous');
+  }
+
+  return output;
+}
+
 /** Validates without throwing. A plain function reports invalid input by throwing. */
 export function validateInput(
   validator: AnyValidator,
@@ -167,7 +184,7 @@ export function validateInput(
   }
 
   try {
-    return { success: true, value: validator(input) };
+    return { success: true, value: runFunctionValidator(validator, input) };
   } catch (error) {
     return {
       success: false,
@@ -187,7 +204,7 @@ export function runValidation(
 ): unknown {
   return isStandardSchema(validator)
     ? runStandardValidation(validator, input)
-    : validator(input);
+    : runFunctionValidator(validator, input);
 }
 
 export function runStandardValidation<Schema extends StandardSchemaValidator>(

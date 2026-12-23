@@ -38,6 +38,11 @@ export const EmailStatus = form.stepSchema.value.step1.createComponent({
 });
 ```
 
+Every configuration with a `render` callback also accepts it as `Render`, and
+both names behave the same. React's lint rules treat only capitalized functions
+as components, so `Render({ useStep }) { ... }` can call hooks without a lint
+error. Naming the function, as above, also works. Supply one name, not both.
+
 Without a selector, `useStep()` supplies `{ data, status, error }` and reacts to
 the complete result. A selector can return one value or a derived object;
 object/array selections use structural equality. `useSelector` instead selects

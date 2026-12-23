@@ -1,5 +1,5 @@
 import { type } from 'arktype';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { defineMultiStepForm } from '../src';
 
 function createForm() {
@@ -104,6 +104,66 @@ describe('createHelperFn tests', () => {
       expect(stepSchema.value.step1.fields.name.defaultValue).toBe('Taylor');
     });
 
+    it('types the caller input separately from the validated output', () => {
+      const { stepSchema } = createForm();
+      const format = stepSchema.value.step1.createHelperFn(
+        { validator: (value: number) => value.toFixed(1) },
+        ({ data }) => {
+          expectTypeOf(data).toEqualTypeOf<string>();
+
+          return data;
+        },
+      );
+
+      expectTypeOf(format).parameter(0).toEqualTypeOf<{ data: number }>();
+      expect(format({ data: 2 })).toBe('2.0');
+    });
+
+    it('rejects an async validator function', () => {
+      const { stepSchema } = createForm();
+      const helper = stepSchema.value.step1.createHelperFn(
+        { validator: async (value: string) => value },
+        () => {},
+      );
+
+      expect(() => helper({ data: 'Taylor' })).toThrow('must be synchronous');
+    });
+
+    it('supplies ctxData to a helper without a validator', () => {
+      const { stepSchema } = createForm();
+      const readCity = stepSchema.createHelperFn(
+        {
+          stepData: ['step1'],
+          ctxData: ({ ctx }) => ({ city: ctx.step2.fields.city.defaultValue }),
+        },
+        ({ ctx }) => ctx.city,
+      );
+
+      expect(readCity()).toBe('Paris');
+    });
+
+    it('notifies once per reset, keeping an update made by a subscriber', () => {
+      const { stepSchema } = createForm();
+      let hasUpdated = false;
+      let notifications = 0;
+
+      stepSchema.subscribe(() => {
+        notifications++;
+
+        if (!hasUpdated) {
+          hasUpdated = true;
+          stepSchema.value.step2.update({
+            fields: ['fields.city.defaultValue'],
+            updater: 'Rome',
+          });
+        }
+      });
+      stepSchema.value.step1.reset({ fields: ['fields.name.defaultValue'] });
+
+      expect(stepSchema.value.step2.fields.city.defaultValue).toBe('Rome');
+      expect(notifications).toBe(2);
+    });
+
     it('passes on the output of a schema that transforms its input', () => {
       const { stepSchema } = createForm();
       const readName = stepSchema.value.step1.createHelperFn(
@@ -140,5 +200,22 @@ describe('createHelperFn tests', () => {
     });
 
     expect(stepSchema.value.step1.isComplete).toBe(true);
+  });
+
+  it.each([
+    ['resolves', async () => true],
+    ['rejects', async () => Promise.reject(new Error('Invalid'))],
+  ])('keeps a step incomplete when an async validateFields %s', (_, validateFields) => {
+    const { stepSchema } = defineMultiStepForm({
+      steps: {
+        step1: {
+          title: 'Contact',
+          fields: { name: { defaultValue: '' } },
+          validateFields,
+        },
+      },
+    }).configure()();
+
+    expect(stepSchema.value.step1.isComplete).toBe(false);
   });
 });
