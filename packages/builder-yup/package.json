@@ -1,6 +1,6 @@
 {
   "name": "@jfdevelops/multi-step-form-builder-yup",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Yup validator adapter for @jfdevelops/multi-step-form-builder-core",
   "repository": "https://github.com/jfdevelops/multi-step-form",
   "type": "module",
